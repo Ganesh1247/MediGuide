@@ -4,11 +4,12 @@ import os from "os";
 import fs from "fs";
 import dotenv from "dotenv";
 import { translations } from "./src/data/translations";
-import { aiClient, groqChat, groqJsonFallback, hasConfiguredGeminiKey } from "./src/server/aiClients";
+import { aiClient, groqJsonFallback, hasConfiguredGeminiKey } from "./src/server/aiClients";
 import { createMapsRouter } from "./src/server/mapsRouter";
 import { createMedicineRouter } from "./src/server/medicineRouter";
 import { createVoiceRouter } from "./src/server/voiceRouter";
 import { createSymptomRouter } from "./src/server/symptomRouter";
+import { createAssistantRouter } from "./src/server/assistantRouter";
 
 const envPath = fs.existsSync(path.resolve(process.cwd(), ".env.local"))
   ? path.resolve(process.cwd(), ".env.local")
@@ -26,11 +27,12 @@ const apiRoute = (p: string) => [`/api${p}`, p];
 const DEFAULT_PORT = Number(process.env.PORT) || 8080;
 const MAX_PORT_RETRIES = 10;
 
-// Mount modular feature routers (Maps, Medicine Scanner, Voice Checker, Symptom Checker)
+// Mount modular feature routers (Maps, Medicine Scanner, Voice Checker, Symptom Checker, Clinical AI Assistant)
 app.use(createMapsRouter());
 app.use(createMedicineRouter());
 app.use(createVoiceRouter());
 app.use(createSymptomRouter());
+app.use(createAssistantRouter());
 
 function getFactCheckFallback(claim: string) {
   const norm = claim.toLowerCase();
@@ -125,102 +127,6 @@ app.post(apiRoute("/translate"), (req, res) => {
     return res.status(400).json({ error: "Unsupported language" });
   }
   res.json({ translations: translations[lang] });
-});
-
-function getAssistantChatFallback(message: string) {
-  const norm = message.toLowerCase();
-  let text = "";
-
-  if (norm.includes("burn") || norm.includes("scal")) {
-    text = `**First Aid for Minor Burns:**
-1. **Cooling:** Flush the burn area under cool running water for at least 10 to 20 minutes immediately to stop the thermal damage.
-2. **Protection:** Cover with a clean, sterile, non-sticky gauze or cloth. Do not pop any fluid-filled blisters.
-3. **Avoid Myths:** Avoid applying household ingredients like toothpaste, butter, oils, or ice directly, as these can trap heat or introduce bacterial contaminants.
-
-*Note: For deep blistering, charring, or burns on the face, hands, or joints, consult an emergency specialist immediately.*`;
-  } else if (norm.includes("paracetamol") || norm.includes("crocin") || norm.includes("acetaminophen")) {
-    text = `**Acetaminophen / Paracetamol (e.g., Crocin):**
-- **Indication:** A common over-the-counter analgesic and antipyretic used to relieve mild-to-moderate pain and reduce high fevers.
-- **Safety Threshold:** Maximum daily allowance for a standard adult is 4,000 mg (4 grams). Exceeding this poses severe risk of hepatic injury.
-- **Contraindications:** Chronic heavy alcohol ingestion or underlying clinical liver disease.`;
-  } else if (norm.includes("cdsco") || norm.includes("compliance")) {
-    text = `**CDSCO Regulatory Standing:**
-The Central Drugs Standard Control Organisation (CDSCO) is India's national regulatory authority for pharmaceuticals, clinical trials, and medical device standards.
-
-All diagnostic guidance, medication descriptions, and clinical workflows inside Medizen Ai align with standard clinical safety guidelines.`;
-  } else if (norm.includes("stroke") || norm.includes("heart") || norm.includes("pain") || norm.includes("breath")) {
-    text = `🚨 **HIGH ALARM SYMPTOM DETECTED** 🚨
-
-Chest pain, tightness radiating to the arm, severe breathlessness, or sudden asymmetrical numbness are high-alert symptoms.
-
-**Emergency Action Protocol:**
-1. Stop all physical movements immediately.
-2. Alert someone nearby.
-3. Call 108 or 112 immediately. Do not attempt to drive yourself to an emergency facility.`;
-  } else {
-    text = `Thank you for reaching out to Medizen Ai Clinical Support.
-
-Here are standard clinical wellness pillars:
-- **Hydration:** Drink adequate clean water daily to support renal and cellular function.
-- **Sleep Quality:** Maintain 7–8 hours of regular sleep for neural and metabolic recovery.
-- **Active Motion:** Regular moderate physical activity supports cardiovascular health.
-
-Ask about any symptom, medication, or first-aid topic to explore further.`;
-  }
-
-  return { response: text };
-}
-
-app.post(apiRoute("/assistant/chat"), async (req, res) => {
-  const { messages, language } = req.body;
-  if (!messages || !Array.isArray(messages)) {
-    return res.status(400).json({ error: "Messages array is required." });
-  }
-
-  const contents = messages.map((msg) => ({
-    role: msg.role === "assistant" ? ("model" as const) : ("user" as const),
-    parts: [{ text: msg.content || msg.text || "" }],
-  }));
-
-  const systemInstruction = `You are "Medizen Ai's Real-time Clinical Wellness Copilot", an empathetic, highly professional medical-grade AI assistant.
-1. Frame your guidance as educational and encourage consulting licensed medical practitioners.
-2. Structure answers clearly using clean bullet points and Markdown.
-3. Respond completely in the selected language: ${language || "English"}.
-4. Provide safe, non-medicative physical recovery recommendations unless describing specific medicines explicitly asked about.
-5. Absolute emergency cases (chest pain, stroke, breathing crises, severe blood loss) must trigger an urgent emergency warning immediately.`;
-
-  try {
-    if (!hasConfiguredGeminiKey()) {
-      throw new Error("Gemini key not configured");
-    }
-    const response = await aiClient.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents,
-      config: {
-        systemInstruction,
-        temperature: 0.7,
-        tools: [{ googleSearch: {} }],
-      },
-    });
-
-    res.json({ response: response.text || "" });
-  } catch (error: any) {
-    console.warn("Gemini Error in assistant chat, attempting Groq fallback:", error.message || error);
-    try {
-      const groqMessages = [
-        { role: "system", content: systemInstruction },
-        ...messages.map((msg: any) => ({
-          role: msg.role === "assistant" ? "assistant" : "user",
-          content: msg.content || msg.text || "",
-        })),
-      ];
-      const groqResponse = await groqChat(groqMessages, 0.7);
-      return res.json({ response: groqResponse || "" });
-    } catch {
-      const lastMessage = req.body.messages?.[req.body.messages.length - 1]?.content || "";
-      return res.json(getAssistantChatFallback(lastMessage));
-    }
-  }
 });
 
 // Serve frontend build / Vite Dev Middleware configuration

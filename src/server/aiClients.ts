@@ -1,18 +1,63 @@
+import fs from "fs";
+import path from "path";
+import dotenv from "dotenv";
 import { GoogleGenAI } from "@google/genai";
 
-export const aiClient = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || "dummy-key",
-  httpOptions: {
-    headers: {
-      "User-Agent": "aistudio-build",
-    },
-  },
-});
+let envLoaded = false;
+
+export function ensureEnvLoaded(): void {
+  if (envLoaded) return;
+  envLoaded = true;
+  const envPath = fs.existsSync(path.resolve(process.cwd(), ".env.local"))
+    ? path.resolve(process.cwd(), ".env.local")
+    : fs.existsSync(path.resolve(process.cwd(), "env.local"))
+    ? path.resolve(process.cwd(), "env.local")
+    : path.resolve(process.cwd(), ".env");
+  dotenv.config({ path: envPath });
+}
+
+ensureEnvLoaded();
 
 export function hasConfiguredGeminiKey(): boolean {
-  const key = process.env.GEMINI_API_KEY;
-  return Boolean(key && key !== "dummy-key" && key !== "MY_GEMINI_API_KEY");
+  ensureEnvLoaded();
+  const key = (process.env.GEMINI_API_KEY || "").trim();
+  return Boolean(key && key !== "dummy-key" && !key.startsWith("MY_"));
 }
+
+export function hasConfiguredGroqKey(): boolean {
+  ensureEnvLoaded();
+  const key = (process.env.GROQ_API_KEY || "").trim();
+  return Boolean(key && !key.startsWith("MY_"));
+}
+
+let cachedClient: GoogleGenAI | null = null;
+let cachedKey: string | null = null;
+
+export function getAiClient(): GoogleGenAI {
+  ensureEnvLoaded();
+  const currentKey = (process.env.GEMINI_API_KEY || "dummy-key").trim();
+  if (!cachedClient || cachedKey !== currentKey) {
+    cachedKey = currentKey;
+    cachedClient = new GoogleGenAI({
+      apiKey: currentKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build",
+        },
+      },
+    });
+  }
+  return cachedClient;
+}
+
+// Keep aiClient proxy for backward compatibility while resolving lazily
+export const aiClient = new Proxy({} as GoogleGenAI, {
+  get(_target, prop) {
+    const client = getAiClient() as any;
+    const value = client[prop];
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
 
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
@@ -33,8 +78,9 @@ export function extractJsonObject(text: string): any {
 }
 
 export async function groqChat(messages: any[], temperature = 0.2): Promise<string> {
-  const groqKey = process.env.GROQ_API_KEY;
-  if (!groqKey || groqKey === "MY_GROQ_API_KEY") {
+  ensureEnvLoaded();
+  const groqKey = (process.env.GROQ_API_KEY || "").trim();
+  if (!groqKey || groqKey.startsWith("MY_")) {
     throw new Error("GROQ_API_KEY missing.");
   }
 

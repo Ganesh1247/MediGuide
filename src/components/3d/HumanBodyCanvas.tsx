@@ -504,6 +504,65 @@ export default function HumanBodyCanvas({
     const outerMeshes: THREE.Mesh[] = [];
     const skinColor = new THREE.Color(0xdca98f);
 
+    const buildFemalePositions = (src: Float32Array, regionId: string): Float32Array => {
+      const dst = new Float32Array(src.length);
+      for (let i = 0; i < src.length; i += 3) {
+        let x = src[i];
+        let y = src[i + 1];
+        let z = src[i + 2];
+        const ax = Math.abs(x);
+        const sgn = x >= 0 ? 1 : -1;
+
+        const shoulderBell = Math.exp(-((y - 1.39) ** 2) / 0.014);
+        const waistBell = Math.exp(-((y - 1.05) ** 2) / 0.011);
+        const hipBell = Math.exp(-((y - 0.83) ** 2) / 0.014);
+
+        const isArm = regionId === "left_arm" || regionId === "right_arm" || regionId === "hands";
+        if (isArm) {
+          // Shift arms seamlessly inward to match narrower female shoulders
+          const armFollow = Math.exp(-((y - 1.39) ** 2) / 0.28);
+          x -= sgn * 0.032 * armFollow;
+          // Slightly slenderer arm silhouette
+          const armCenter = sgn * (0.20 + (1.41 - y) * 0.45);
+          x = armCenter + (x - armCenter) * 0.88;
+        } else {
+          // Narrower female shoulders & ribcage
+          x *= 1 - 0.14 * shoulderBell;
+          // Tapered hourglass waist
+          x *= 1 - 0.21 * waistBell;
+          z *= 1 - 0.10 * waistBell;
+          // Wider hips / pelvis & softer gluteal curve
+          if (y >= 0.58 && y <= 0.96) {
+            x *= 1 + 0.14 * hipBell;
+            if (z < -0.025) z -= 0.024 * hipBell;
+          }
+        }
+
+        // Anatomical female bust contour on anterior chest
+        if (regionId === "chest" || (y >= 1.19 && y <= 1.40 && z > -0.005 && !isArm)) {
+          const bustBell = Math.exp(-(((ax - 0.068) ** 2) / 0.0022 + ((y - 1.295) ** 2) / 0.0026));
+          z += 0.038 * bustBell;
+          y -= 0.006 * bustBell;
+        }
+
+        // Slenderer neck & softer jawline
+        if (y >= 1.47 && y <= 1.58) {
+          const neckBell = Math.exp(-((y - 1.52) ** 2) / 0.003);
+          x *= 1 - 0.12 * neckBell;
+          z *= 1 - 0.10 * neckBell;
+        }
+        if (y >= 1.56 && y <= 1.65) {
+          const jawBell = Math.exp(-((y - 1.60) ** 2) / 0.0025);
+          x *= 1 - 0.10 * jawBell;
+        }
+
+        dst[i] = x;
+        dst[i + 1] = y;
+        dst[i + 2] = z;
+      }
+      return dst;
+    };
+
     const loader = new GLTFLoader();
     let disposed = false;
 
@@ -515,6 +574,10 @@ export default function HumanBodyCanvas({
         gltf.scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             const regionId = obj.name || obj.parent?.name || "chest";
+            const posAttr = obj.geometry.attributes.position as THREE.BufferAttribute;
+            const malePositions = new Float32Array(posAttr.array as Float32Array);
+            const femalePositions = buildFemalePositions(malePositions, regionId);
+
             const mat = new THREE.MeshPhysicalMaterial({
               color: skinColor.clone(),
               roughness: 0.56,
@@ -526,7 +589,7 @@ export default function HumanBodyCanvas({
               side: THREE.DoubleSide,
             });
             obj.material = mat;
-            obj.userData = { regionId };
+            obj.userData = { regionId, malePositions, femalePositions };
             outerMeshes.push(obj);
           }
         });
@@ -618,6 +681,8 @@ export default function HumanBodyCanvas({
 
     const clock = new THREE.Clock();
     let rafId = 0;
+    let currentMorph = genderRef.current === "female" ? 1.0 : 0.0;
+    let appliedMorph = -1.0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
@@ -631,10 +696,33 @@ export default function HumanBodyCanvas({
         bodyRoot.rotation.y += 0.0025;
       }
 
-      const targetScaleX = genderRef.current === "female" ? 0.91 : 1.0;
-      const targetScaleZ = genderRef.current === "female" ? 0.95 : 1.0;
-      bodyRoot.scale.x += (targetScaleX - bodyRoot.scale.x) * 0.08;
-      bodyRoot.scale.z += (targetScaleZ - bodyRoot.scale.z) * 0.08;
+      const targetMorph = genderRef.current === "female" ? 1.0 : 0.0;
+      currentMorph += (targetMorph - currentMorph) * 0.18;
+      if (Math.abs(targetMorph - currentMorph) < 0.003) {
+        currentMorph = targetMorph;
+      }
+
+      // Subtle female stature adjustment while keeping feet grounded on Y=0
+      const targetScaleY = 1.0 - 0.045 * currentMorph;
+      bodyRoot.scale.set(1.0, targetScaleY, 1.0);
+
+      if (outerMeshes.length > 0 && Math.abs(currentMorph - appliedMorph) > 0.001) {
+        appliedMorph = currentMorph;
+        for (const mesh of outerMeshes) {
+          const malePos = mesh.userData.malePositions as Float32Array | undefined;
+          const femalePos = mesh.userData.femalePositions as Float32Array | undefined;
+          if (!malePos || !femalePos) continue;
+          const posAttr = mesh.geometry.attributes.position as THREE.BufferAttribute;
+          const arr = posAttr.array as Float32Array;
+          for (let i = 0; i < arr.length; i++) {
+            arr[i] = malePos[i] + (femalePos[i] - malePos[i]) * currentMorph;
+          }
+          posAttr.needsUpdate = true;
+          if (currentMorph === 0.0 || currentMorph === 1.0) {
+            mesh.geometry.computeVertexNormals();
+          }
+        }
+      }
 
       for (const mesh of outerMeshes) {
         const rid = mesh.userData.regionId as string;

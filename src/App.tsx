@@ -27,6 +27,7 @@ export default function App() {
   const [bgPointer, setBgPointer] = useState({ x: 0, y: 0 });
 
   const [selectedTriageRegion, setSelectedTriageRegion] = useState<BodyRegion | null>(null);
+  const [selectedCustomSymptom, setSelectedCustomSymptom] = useState<string>("");
 
   const handleNavigateToTab = (tabId: string) => {
     setActiveTab(tabId);
@@ -35,11 +36,13 @@ export default function App() {
 
   const handleStartTriage = (region?: BodyRegion) => {
     setSelectedTriageRegion(region || BODY_REGIONS[0]);
+    setSelectedCustomSymptom("");
     setActiveTab("symptom");
   };
 
-  const handleTriageRegionSelect = (region: BodyRegion) => {
+  const handleTriageRegionSelect = (region: BodyRegion, customSymptom = "") => {
     setSelectedTriageRegion(region);
+    setSelectedCustomSymptom(customSymptom);
     setActiveTab("symptom");
   };
 
@@ -76,6 +79,7 @@ export default function App() {
         return (
           <SymptomChecker
             initialRegion={selectedTriageRegion}
+            initialCustomSymptom={selectedCustomSymptom}
             onNavigateToTab={handleNavigateToTab}
           />
         );

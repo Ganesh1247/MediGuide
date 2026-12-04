@@ -523,7 +523,7 @@ export default function HumanBodyCanvas({
               clearcoatRoughness: 0.65,
               transparent: false,
               opacity: 1.0,
-              side: THREE.FrontSide,
+              side: THREE.DoubleSide,
             });
             obj.material = mat;
             obj.userData = { regionId };

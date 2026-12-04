@@ -1,24 +1,47 @@
-import { useState, useRef, useEffect, type ChangeEvent } from "react";
-import { MedicineDetails } from "../../types";
-import { Pill, ShieldCheck, ShieldAlert, Camera, Search, HelpCircle, Loader2, RefreshCw, X, ArrowRight, Upload, FileText, Sparkles, Activity, Clock } from "lucide-react";
+import { useState, useRef, type ChangeEvent } from "react";
+import {
+  Pill,
+  ShieldCheck,
+  ShieldAlert,
+  Camera,
+  Search,
+  Loader2,
+  RefreshCw,
+  X,
+  ArrowRight,
+  Upload,
+  FileText,
+  Sparkles,
+  Activity,
+  Clock,
+  AlertCircle,
+} from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  identifyMedicineFromImage,
+  identifyMedicineFromQuery,
+  MedicineScanResponse,
+} from "../../services/medicineScannerService";
 
 const MEDICINE_PRESETS = [
-  { name: "Paracetamol", dosage: "500 mg", desc: "Common pain reliever." },
-  { name: "Augmentin", dosage: "625 mg", desc: "Antibacterial therapy." },
-  { name: "Glycomet", dosage: "850 mg", desc: "Anti-glycemic for Diabetes." },
-  { name: "Amlopin", dosage: "5 mg", desc: "Blood pressure control." }
+  { name: "Dolo 650", dosage: "650 mg", desc: "Fever & pain relief" },
+  { name: "Augmentin", dosage: "625 mg", desc: "Antibacterial therapy" },
+  { name: "Azithromycin", dosage: "500 mg", desc: "Macrolide antibiotic" },
+  { name: "Pantoprazole", dosage: "40 mg", desc: "Acidity & reflux control" },
+  { name: "Glycomet", dosage: "850 mg", desc: "Blood sugar control" },
+  { name: "Amlopin", dosage: "5 mg", desc: "Blood pressure control" },
 ];
 
 export default function MedicineScanner() {
-  const { activeLanguage, t } = useLanguage();
+  const { activeLanguage } = useLanguage();
   const [scanStream, setScanStream] = useState<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<MedicineDetails | null>(null);
+  const [ocrPreview, setOcrPreview] = useState<string>("");
+  const [result, setResult] = useState<MedicineScanResponse | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -26,6 +49,7 @@ export default function MedicineScanner() {
 
   const startCamera = async () => {
     setCameraError(false);
+    setErrorText(null);
     setCameraActive(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
@@ -33,23 +57,25 @@ export default function MedicineScanner() {
       if (videoRef.current) videoRef.current.srcObject = stream;
     } catch {
       setCameraError(true);
+      setCameraActive(false);
+      setErrorText("Camera access unavailable. You can upload a medicine strip photo or search by name.");
     }
   };
 
   const stopCamera = () => {
-    scanStream?.getTracks().forEach(t => t.stop());
+    scanStream?.getTracks().forEach((tr) => tr.stop());
     setScanStream(null);
     setCameraActive(false);
   };
 
   const handleCapture = async () => {
     if (!videoRef.current) return;
-    setLoading(true);
     const canvas = document.createElement("canvas");
-    canvas.width = 640; canvas.height = 480;
-    canvas.getContext("2d")?.drawImage(videoRef.current, 0, 0);
-    const dataUrl = canvas.toDataURL("image/jpeg");
-    processImage(dataUrl);
+    canvas.width = videoRef.current.videoWidth || 640;
+    canvas.height = videoRef.current.videoHeight || 480;
+    canvas.getContext("2d")?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    await processImage(dataUrl);
   };
 
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
@@ -63,17 +89,17 @@ export default function MedicineScanner() {
   const processImage = async (dataUrl: string) => {
     setLoading(true);
     setErrorText(null);
+    setOcrPreview("");
     try {
-      const resp = await fetch("/api/identify-medicine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataUrl, language: activeLanguage.englishName })
-      });
-      const data = await resp.json();
-      setResult(data);
+      const { details, extractedText } = await identifyMedicineFromImage(
+        dataUrl,
+        activeLanguage.englishName
+      );
+      setOcrPreview(extractedText);
+      setResult(details);
       stopCamera();
     } catch {
-      setErrorText("Diagnostic synthesis failed.");
+      setErrorText("Unable to process medicine label. Please try a clearer image or enter the medicine name.");
     } finally {
       setLoading(false);
     }
@@ -82,16 +108,13 @@ export default function MedicineScanner() {
   const handleSearch = async (text: string) => {
     if (!text.trim()) return;
     setLoading(true);
+    setErrorText(null);
+    setOcrPreview("");
     try {
-      const resp = await fetch("/api/identify-medicine", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, language: activeLanguage.englishName })
-      });
-      const data = await resp.json();
+      const data = await identifyMedicineFromQuery(text.trim(), activeLanguage.englishName);
       setResult(data);
     } catch {
-      setErrorText("Search failed.");
+      setErrorText("Medicine lookup failed. Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -99,21 +122,28 @@ export default function MedicineScanner() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-12 animate-slideUp pb-12">
-
       {/* ── Header ── */}
       <section className="text-center space-y-6">
         <div className="inline-flex items-center gap-2 px-5 py-2 bg-accent/10 border border-accent/20 text-accent rounded-2xl mb-2">
           <Camera className="w-5 h-5" />
           <span className="text-[11px] font-black uppercase tracking-[0.3em]">Optical Pharma Matrix</span>
         </div>
-        <h1 className="text-5xl lg:text-7xl font-black text-white uppercase tracking-tight">Medicine <span className="text-accent italic">Scanner</span></h1>
+        <h1 className="text-5xl lg:text-7xl font-black text-white uppercase tracking-tight">
+          Medicine <span className="text-accent italic">Scanner</span>
+        </h1>
         <p className="text-xl text-text-secondary font-medium max-w-2xl mx-auto leading-relaxed">
-          Initialize a clinical scan of your doctor prescription or pharmacological packaging for immediate compound analysis.
+          Scan medicine strips or search any brand/generic name using optical character recognition and clinical drug registries.
         </p>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      {errorText && (
+        <div className="card !p-4 border border-amber-warn/40 bg-amber-warn/10 rounded-2xl flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 text-amber-warn shrink-0" />
+          <p className="text-sm font-medium text-text-primary">{errorText}</p>
+        </div>
+      )}
 
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* ── Left: Scanner UI ── */}
         <div className="lg:col-span-5 space-y-8">
           <div className="card !p-0 overflow-hidden bg-[#0A0D14] border-2 border-white/5 shadow-2xl relative min-h-[500px] flex flex-col group">
@@ -123,7 +153,10 @@ export default function MedicineScanner() {
                 <span className="font-mono text-xs text-white uppercase font-black tracking-widest">Active_Optical_Link</span>
               </div>
               {cameraActive && (
-                <button onClick={stopCamera} className="p-3 hover:bg-white/10 rounded-2xl transition-all cursor-pointer border-none text-text-dim hover:text-white bg-transparent">
+                <button
+                  onClick={stopCamera}
+                  className="p-3 hover:bg-white/10 rounded-2xl transition-all cursor-pointer border-none text-text-dim hover:text-white bg-transparent"
+                >
                   <X className="w-6 h-6" />
                 </button>
               )}
@@ -139,12 +172,11 @@ export default function MedicineScanner() {
                   </div>
                   <div className="space-y-3">
                     <p className="text-2xl font-black text-white uppercase tracking-tighter leading-none">Scan Prescription</p>
-                    <p className="text-sm text-text-dim font-bold uppercase tracking-widest">Awaiting intake link...</p>
+                    <p className="text-sm text-text-dim font-bold uppercase tracking-widest">OCR + Registry Verification Ready</p>
                   </div>
                 </div>
               )}
 
-              {/* Scan Overlay UI */}
               {cameraActive && (
                 <>
                   <div className="absolute inset-0 border-[60px] border-black/40 pointer-events-none" />
@@ -156,37 +188,56 @@ export default function MedicineScanner() {
 
             <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileUpload} />
 
-            <div className="p-10 bg-bg-elevated/50 border-t border-white/5 flex gap-4">
+            <div className="p-8 bg-bg-elevated/50 border-t border-white/5 flex gap-4">
               {!cameraActive ? (
                 <>
-                  <button onClick={startCamera} className="flex-1 btn-primary !py-6 justify-center shadow-2xl shadow-accent/20 border-none cursor-pointer">
-                    <Camera className="w-6 h-6" /> <span className="font-black">LIVE CAMERA</span>
+                  <button
+                    onClick={startCamera}
+                    className="flex-1 btn-primary !py-5 justify-center shadow-2xl shadow-accent/20 border-none cursor-pointer"
+                  >
+                    <Camera className="w-5 h-5" /> <span className="font-black">LIVE CAMERA</span>
                   </button>
-                  <button onClick={() => fileInputRef.current?.click()} className="flex-1 btn-secondary !py-6 justify-center border-none cursor-pointer">
-                    <Upload className="w-6 h-6 text-accent" /> <span className="font-black text-accent">UPLOAD FILE</span>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex-1 btn-secondary !py-5 justify-center border-none cursor-pointer"
+                  >
+                    <Upload className="w-5 h-5 text-accent" /> <span className="font-black text-accent">UPLOAD FILE</span>
                   </button>
                 </>
               ) : (
-                <button onClick={handleCapture} disabled={loading} className="w-full btn-primary !py-6 justify-center !bg-white !text-black shadow-2xl border-none cursor-pointer transition-all active:scale-95">
-                  {loading ? <Loader2 className="w-7 h-7 animate-spin" /> : <><Sparkles className="w-7 h-7" /> <span className="text-lg font-black">ANALYZE NOW</span></>}
+                <button
+                  onClick={handleCapture}
+                  disabled={loading}
+                  className="w-full btn-primary !py-5 justify-center !bg-white !text-black shadow-2xl border-none cursor-pointer transition-all active:scale-95"
+                >
+                  {loading ? (
+                    <Loader2 className="w-7 h-7 animate-spin" />
+                  ) : (
+                    <>
+                      <Sparkles className="w-6 h-6" /> <span className="text-base font-black">CAPTURE &amp; EXTRACT OCR</span>
+                    </>
+                  )}
                 </button>
               )}
             </div>
           </div>
 
           <div className="card !p-8 space-y-6 !bg-bg-elevated/20">
-            <p className="text-xs font-black uppercase tracking-[0.3em] text-text-dim flex items-center gap-3">
+            <div className="text-xs font-black uppercase tracking-[0.3em] text-text-dim flex items-center gap-3">
               <div className="w-6 h-[2px] bg-accent" /> Quick Calibration Hub
-            </p>
-            <div className="grid grid-cols-2 gap-4">
-              {MEDICINE_PRESETS.map(p => (
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {MEDICINE_PRESETS.map((p) => (
                 <button
                   key={p.name}
-                  onClick={() => { setSearchQuery(p.name); handleSearch(p.name); }}
-                  className="p-6 rounded-3xl bg-bg-surface border-2 border-white/5 text-left hover:border-accent hover:bg-accent/5 transition-all group cursor-pointer shadow-lg"
+                  onClick={() => {
+                    setSearchQuery(p.name);
+                    handleSearch(p.name);
+                  }}
+                  className="p-5 rounded-3xl bg-bg-surface border-2 border-white/5 text-left hover:border-accent hover:bg-accent/5 transition-all group cursor-pointer shadow-lg"
                 >
-                  <p className="text-lg font-black text-white group-hover:text-accent transition-colors leading-none">{p.name}</p>
-                  <p className="text-[10px] font-black text-text-dim uppercase mt-3 tracking-widest">{p.dosage}</p>
+                  <p className="text-base font-black text-white group-hover:text-accent transition-colors leading-none">{p.name}</p>
+                  <p className="text-[10px] font-black text-text-dim uppercase mt-2 tracking-widest">{p.dosage}</p>
                 </button>
               ))}
             </div>
@@ -196,84 +247,109 @@ export default function MedicineScanner() {
         {/* ── Right: Results Feed ── */}
         <div className="lg:col-span-7 space-y-8">
           <div className="card !p-10 space-y-10 bg-bg-elevated/30 border-2 border-border shadow-2xl min-h-[600px] flex flex-col">
-            <div className="space-y-6">
+            <div className="space-y-4">
               <p className="text-xs font-black uppercase tracking-[0.4em] text-text-dim">Molecular Database Query</p>
               <div className="flex gap-4">
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleSearch(searchQuery)}
-                  placeholder="Enter branding or clinical generic name..."
-                  className="input !h-20 !text-xl !pl-8 !bg-bg-void/50 !border-none shadow-inner"
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch(searchQuery)}
+                  placeholder="Enter brand or generic name (e.g., Dolo 650, Ibuprofen, Azithromycin)..."
+                  className="input !h-16 !text-lg !pl-6 !bg-bg-void/50 !border-none shadow-inner"
                 />
-                <button onClick={() => handleSearch(searchQuery)} className="btn-primary !px-10 border-none cursor-pointer shadow-xl">
-                  <Search className="w-8 h-8" />
+                <button onClick={() => handleSearch(searchQuery)} className="btn-primary !px-8 border-none cursor-pointer shadow-xl">
+                  <Search className="w-6 h-6" />
                 </button>
               </div>
+              {ocrPreview && (
+                <div className="px-4 py-2.5 rounded-xl bg-accent/10 border border-accent/25 text-xs text-text-secondary">
+                  <span className="font-black text-accent uppercase tracking-wider mr-2">OCR Extracted:</span>
+                  <span className="font-mono">{ocrPreview.slice(0, 140)}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex-1 flex flex-col justify-center">
               <AnimatePresence mode="wait">
                 {loading ? (
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col items-center justify-center gap-10 py-20">
+                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex-1 flex flex-col items-center justify-center gap-8 py-20">
                     <div className="relative">
                       <RefreshCw className="w-24 h-24 text-accent animate-spin opacity-20" />
                       <Activity className="absolute inset-0 m-auto w-10 h-10 text-accent animate-pulse" />
                     </div>
                     <div className="text-center space-y-2">
-                      <p className="text-sm font-black uppercase tracking-[0.5em] text-accent animate-pulse">Auditing Chemical Matrix</p>
-                      <p className="text-xs text-text-dim font-mono">CROSS_REFERENCING_CDSCO_DATABASE</p>
+                      <p className="text-sm font-black uppercase tracking-[0.4em] text-accent animate-pulse">
+                        Extracting OCR &amp; Auditing Registry
+                      </p>
+                      <p className="text-xs text-text-dim font-mono">CLINICAL_PHARMA_VERIFICATION</p>
                     </div>
                   </motion.div>
                 ) : result ? (
-                  <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} className="space-y-12">
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-8 border-b border-white/5 pb-12">
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-5">
-                          <h2 className="text-5xl font-black text-white uppercase tracking-tighter leading-none">{result.name}</h2>
+                  <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 border-b border-white/5 pb-8">
+                      <div className="space-y-3">
+                        <div className="flex items-center flex-wrap gap-3">
+                          <h2 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tighter leading-none">{result.name}</h2>
                           {result.verified && (
-                            <div className="px-4 py-2 bg-green-ok/10 border border-green-ok/20 rounded-xl flex items-center gap-2">
-                              <ShieldCheck className="w-5 h-5 text-green-ok" />
+                            <div className="px-3 py-1.5 bg-green-ok/10 border border-green-ok/20 rounded-xl flex items-center gap-1.5">
+                              <ShieldCheck className="w-4 h-4 text-green-ok" />
                               <span className="text-[10px] font-black text-green-ok uppercase tracking-widest">Verified</span>
                             </div>
                           )}
                         </div>
-                        <p className="text-2xl text-accent font-black uppercase tracking-[0.2em] italic">{result.generic}</p>
+                        <p className="text-lg text-accent font-black uppercase tracking-[0.15em] italic">{result.generic}</p>
+                        {result.source && (
+                          <p className="text-[11px] font-mono text-text-dim uppercase">Source: {result.source}</p>
+                        )}
                       </div>
-                      <div className="px-8 py-4 bg-bg-void border-2 border-white/5 rounded-[32px] shadow-inner text-center">
+                      <div className="px-6 py-4 bg-bg-void border border-white/10 rounded-3xl shadow-inner text-center shrink-0">
                         <p className="text-[10px] font-black text-text-dim uppercase mb-1 tracking-widest">Strength</p>
-                        <p className="text-3xl font-black text-white">{result.dosage}</p>
+                        <p className="text-xl font-black text-white">{result.dosage}</p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                      <div className="space-y-4">
-                        <p className="text-xs font-black uppercase tracking-[0.3em] text-text-dim">Clinical Interactions</p>
-                        <p className="text-lg text-text-secondary font-medium leading-relaxed bg-bg-void/50 p-8 rounded-[48px] border border-white/5 shadow-inner">{result.sideEffects}</p>
-                      </div>
-                      <div className="space-y-4">
-                        <p className="text-xs font-black uppercase tracking-[0.3em] text-text-dim">Contraindications</p>
-                        <p className="text-lg text-text-secondary font-medium leading-relaxed bg-bg-void/50 p-8 rounded-[48px] border border-white/5 shadow-inner">{result.contraindications}</p>
-                      </div>
-                    </div>
-
-                    <div className="p-10 bg-red-alert/5 border-2 border-red-alert/20 rounded-[48px] space-y-8 shadow-2xl">
-                      <div className="flex items-center gap-6">
-                        <div className="w-14 h-14 rounded-2xl bg-red-alert/10 flex items-center justify-center border border-red-alert/20">
-                          <ShieldAlert className="w-8 h-8 text-red-alert animate-bounce" />
+                    {result.frequency && (
+                      <div className="p-5 rounded-2xl bg-accent/5 border border-accent/20 flex items-center gap-3">
+                        <Clock className="w-5 h-5 text-accent shrink-0" />
+                        <div>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-accent">Standard Intake Schedule</p>
+                          <p className="text-sm font-semibold text-white mt-0.5">{result.frequency}</p>
                         </div>
-                        <h4 className="text-3xl font-black text-red-alert uppercase tracking-tighter">Adverse Interaction Hub</h4>
                       </div>
-                      <div className="space-y-6">
-                        {result.interactions.map((i, idx) => (
-                          <div key={idx} className="flex items-start gap-6 p-6 bg-red-alert/5 rounded-3xl border border-red-alert/10 group hover:bg-red-alert/10 transition-colors">
-                            <div className="w-8 h-8 rounded-full bg-red-alert/20 flex items-center justify-center shrink-0 mt-1">
-                               <ArrowRight className="w-5 h-5 text-red-alert" />
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-3">
+                        <p className="text-xs font-black uppercase tracking-[0.25em] text-text-dim">Side Effects</p>
+                        <p className="text-sm text-text-secondary font-medium leading-relaxed bg-bg-void/50 p-6 rounded-3xl border border-white/5 shadow-inner">
+                          {result.sideEffects}
+                        </p>
+                      </div>
+                      <div className="space-y-3">
+                        <p className="text-xs font-black uppercase tracking-[0.25em] text-text-dim">Contraindications</p>
+                        <p className="text-sm text-text-secondary font-medium leading-relaxed bg-bg-void/50 p-6 rounded-3xl border border-white/5 shadow-inner">
+                          {result.contraindications}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-7 bg-red-alert/5 border-2 border-red-alert/20 rounded-3xl space-y-5 shadow-2xl">
+                      <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 rounded-2xl bg-red-alert/10 flex items-center justify-center border border-red-alert/20">
+                          <ShieldAlert className="w-6 h-6 text-red-alert" />
+                        </div>
+                        <h4 className="text-xl font-black text-red-alert uppercase tracking-tighter">Adverse Interaction Hub</h4>
+                      </div>
+                      <div className="space-y-3">
+                        {(result.interactions || []).map((i, idx) => (
+                          <div key={idx} className="flex items-start gap-4 p-4 bg-red-alert/5 rounded-2xl border border-red-alert/10">
+                            <div className="w-7 h-7 rounded-full bg-red-alert/20 flex items-center justify-center shrink-0 mt-0.5">
+                              <ArrowRight className="w-4 h-4 text-red-alert" />
                             </div>
-                            <div className="space-y-1">
-                              <p className="text-xl font-black text-white uppercase tracking-tight">{i.drug}</p>
-                              <p className="text-base text-text-secondary font-medium">{i.risk}</p>
+                            <div className="space-y-0.5">
+                              <p className="text-base font-black text-white uppercase tracking-tight">{i.drug}</p>
+                              <p className="text-sm text-text-secondary font-medium">{i.risk}</p>
                             </div>
                           </div>
                         ))}
@@ -281,14 +357,14 @@ export default function MedicineScanner() {
                     </div>
                   </motion.div>
                 ) : (
-                  <div className="flex flex-col items-center gap-8 py-32 opacity-20 group">
+                  <div className="flex flex-col items-center gap-8 py-28 opacity-25 group">
                     <div className="relative">
-                       <Pill className="w-40 h-40 text-text-dim group-hover:rotate-45 transition-transform duration-700" />
-                       <Sparkles className="absolute -top-4 -right-4 w-12 h-12 text-accent animate-pulse" />
+                      <Pill className="w-36 h-36 text-text-dim group-hover:rotate-45 transition-transform duration-700" />
+                      <Sparkles className="absolute -top-4 -right-4 w-10 h-10 text-accent animate-pulse" />
                     </div>
                     <div className="text-center space-y-2">
-                       <p className="text-2xl font-black uppercase tracking-[0.4em] text-white">System Idle</p>
-                       <p className="text-lg font-bold">Awaiting optical Rx link or manual database index</p>
+                      <p className="text-2xl font-black uppercase tracking-[0.4em] text-white">System Idle</p>
+                      <p className="text-base font-bold">Upload a medicine photo or enter a drug name to scan</p>
                     </div>
                   </div>
                 )}
@@ -296,19 +372,17 @@ export default function MedicineScanner() {
             </div>
           </div>
         </div>
-
       </div>
 
       <footer className="card !bg-bg-void/40 border-white/5 text-center !p-10 shadow-none rounded-[48px]">
         <div className="flex flex-wrap items-center justify-center gap-12 text-[11px] font-black text-text-dim uppercase tracking-[0.4em]">
-          <span className="flex items-center gap-3"><ShieldCheck className="w-5 h-5 text-green-ok" /> CDSCO Standards</span>
+          <span className="flex items-center gap-3"><ShieldCheck className="w-5 h-5 text-green-ok" /> CDSCO &amp; FDA Standards</span>
           <div className="w-1.5 h-1.5 bg-white/10 rounded-full" />
-          <span className="flex items-center gap-3"><RefreshCw className="w-5 h-5 text-accent" /> Encrypted Link</span>
+          <span className="flex items-center gap-3"><RefreshCw className="w-5 h-5 text-accent" /> OCR Label Extraction</span>
           <div className="w-1.5 h-1.5 bg-white/10 rounded-full" />
           <span className="flex items-center gap-3"><Clock className="w-5 h-5 text-blue" /> Real-time Audit</span>
         </div>
       </footer>
-
     </div>
   );
 }

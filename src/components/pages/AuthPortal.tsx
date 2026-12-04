@@ -132,51 +132,51 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({ onAuthSuccess }) => {
     <div className="min-h-[82vh] flex items-center justify-center py-6 px-3 sm:px-6">
       <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left Clinical Intro Panel */}
-        <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white p-7 sm:p-8 flex flex-col justify-between shadow-2xl border border-teal-500/20">
+        <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-sky-50 via-teal-50 to-white dark:from-slate-900 dark:via-teal-950 dark:to-slate-900 text-slate-900 dark:text-white p-7 sm:p-8 flex flex-col justify-between shadow-2xl border border-teal-200 dark:border-teal-500/20 transition-colors duration-300">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/15 border border-teal-400/30 text-teal-300 text-xs font-bold tracking-wider uppercase mb-5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-100 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-400/30 text-teal-800 dark:text-teal-300 text-xs font-bold tracking-wider uppercase mb-5">
               <ShieldCheck className="w-4 h-4" />
               SQL-Backed Personal Health Vault
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight leading-tight">
-              Welcome to <span className="text-teal-400">Medizen Ai</span>
+            <h1 className="text-3xl font-extrabold tracking-tight leading-tight text-slate-900 dark:text-white">
+              Welcome to <span className="text-teal-600 dark:text-teal-400">Medizen Ai</span>
             </h1>
-            <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+            <p className="mt-3 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Sign in with your User ID &amp; password or create your personal health profile to unlock the 3D Body Navigator, Medicine Scanner, Voice Symptom Checker, Clinical AI Chat, and your editable Health Dashboard.
             </p>
 
             <div className="mt-7 space-y-4">
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-400/25 flex items-center justify-center shrink-0">
-                  <HeartPulse className="w-4 h-4 text-teal-300" />
+                <div className="w-9 h-9 rounded-xl bg-teal-100 dark:bg-teal-500/15 border border-teal-300 dark:border-teal-400/25 flex items-center justify-center shrink-0">
+                  <HeartPulse className="w-4 h-4 text-teal-700 dark:text-teal-300" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Baseline Health Context</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Baseline Health Context</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     Your age, gender, existing illnesses, and allergies personalize every checkup.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/25 flex items-center justify-center shrink-0">
-                  <Activity className="w-4 h-4 text-cyan-300" />
+                <div className="w-9 h-9 rounded-xl bg-cyan-100 dark:bg-cyan-500/15 border border-cyan-300 dark:border-cyan-400/25 flex items-center justify-center shrink-0">
+                  <Activity className="w-4 h-4 text-cyan-700 dark:text-cyan-300" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Full Activity History</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Full Activity History</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     Every uploaded medicine transcript, symptom checkup, voice note, and AI chat is saved in SQLite and fully editable.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0">
-                  <Lock className="w-4 h-4 text-emerald-300" />
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/15 border border-emerald-300 dark:border-emerald-400/25 flex items-center justify-center shrink-0">
+                  <Lock className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Private Credentials</h3>
-                  <p className="text-xs text-slate-400">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Private Credentials</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     Salted scrypt password hashing with secure signed session tokens.
                   </p>
                 </div>
@@ -184,8 +184,8 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({ onAuthSuccess }) => {
             </div>
           </div>
 
-          <div className="mt-8 pt-5 border-t border-white/10 text-[11px] text-slate-400">
-            First time here? Choose <strong className="text-teal-300">First-Time Sign Up</strong> to register your User ID, password, and health details.
+          <div className="mt-8 pt-5 border-t border-teal-200/80 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-400">
+            First time here? Choose <strong className="text-teal-700 dark:text-teal-300">First-Time Sign Up</strong> to register your User ID, password, and health details.
           </div>
         </div>
 

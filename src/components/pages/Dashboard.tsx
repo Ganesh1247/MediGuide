@@ -236,42 +236,42 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
   return (
     <div className="space-y-6 pb-8">
       {/* Patient Profile Hero */}
-      <section className="rounded-3xl bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl border border-teal-500/20">
+      <section className="rounded-3xl bg-gradient-to-br from-sky-50 via-teal-50 to-white dark:from-slate-900 dark:via-teal-950 dark:to-slate-900 text-slate-900 dark:text-white p-6 sm:p-8 shadow-xl border border-teal-200 dark:border-teal-500/20 transition-colors duration-300">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
-              <UserIcon className="w-7 h-7 text-teal-300" />
+            <div className="w-14 h-14 rounded-2xl bg-teal-100 dark:bg-teal-500/20 border border-teal-300 dark:border-teal-400/30 flex items-center justify-center shrink-0">
+              <UserIcon className="w-7 h-7 text-teal-700 dark:text-teal-300" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                   {profile?.fullName || profile?.userId || "Patient Profile"}
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-500/20 text-teal-300 border border-teal-400/30">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-100 dark:bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-400/30">
                   @{profile?.userId}
                 </span>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-slate-200">
-                <span className="px-2.5 py-1 rounded-lg bg-white/10">
+              <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-slate-700 dark:text-slate-200">
+                <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10">
                   Age: <strong>{profile?.age ?? "—"}</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10">
+                <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10">
                   Gender: <strong>{profile?.gender || "—"}</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 inline-flex items-center gap-1">
-                  <Droplet className="w-3.5 h-3.5 text-rose-400" />
+                <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 inline-flex items-center gap-1">
+                  <Droplet className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
                   Blood: <strong>{profile?.bloodGroup || "Unknown"}</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10 inline-flex items-center gap-1">
-                  <HeartPulse className="w-3.5 h-3.5 text-amber-300" />
+                <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 inline-flex items-center gap-1">
+                  <HeartPulse className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" />
                   Conditions: <strong>{profile?.illnesses || "None"}</strong>
                 </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/10">
+                <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10">
                   Allergies: <strong>{profile?.allergies || "None"}</strong>
                 </span>
                 {profile?.emergencyContact && (
-                  <span className="px-2.5 py-1 rounded-lg bg-white/10 inline-flex items-center gap-1">
-                    <Phone className="w-3.5 h-3.5 text-emerald-300" />
+                  <span className="px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 inline-flex items-center gap-1">
+                    <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-300" />
                     Emergency: <strong>{profile.emergencyContact}</strong>
                   </span>
                 )}
@@ -283,7 +283,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
             <button
               type="button"
               onClick={() => setEditingProfile((p) => !p)}
-              className="px-3.5 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-xs font-bold text-teal-200 flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 dark:bg-teal-500/20 dark:hover:bg-teal-500/30 border border-teal-600 dark:border-teal-400/30 text-xs font-bold text-white dark:text-teal-200 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Edit3 className="w-3.5 h-3.5" />
               {editingProfile ? "Close Editor" : "Edit Health Profile"}
@@ -291,7 +291,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
             <button
               type="button"
               onClick={loadSummary}
-              className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-slate-200 flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 dark:bg-white/10 dark:hover:bg-white/15 border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
@@ -299,7 +299,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
             <button
               type="button"
               onClick={logout}
-              className="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-bold text-rose-200 flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/20 dark:hover:bg-rose-500/30 border border-rose-200 dark:border-rose-400/30 text-xs font-bold text-rose-700 dark:text-rose-200 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -311,33 +311,33 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
         {editingProfile && (
           <form
             onSubmit={handleSaveProfile}
-            className="mt-6 pt-5 border-t border-white/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-slate-900 dark:text-white"
+            className="mt-6 pt-5 border-t border-teal-200 dark:border-white/15 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-slate-900 dark:text-white"
           >
             <div>
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Full Name</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Full Name</label>
               <input
                 type="text"
                 value={profileForm.fullName}
                 onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
                 required
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Age</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Age</label>
               <input
                 type="number"
                 value={profileForm.age}
                 onChange={(e) => setProfileForm({ ...profileForm, age: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Gender</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Gender</label>
               <select
                 value={profileForm.gender}
                 onChange={(e) => setProfileForm({ ...profileForm, gender: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
               >
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
@@ -346,11 +346,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Blood Group</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Blood Group</label>
               <select
                 value={profileForm.bloodGroup}
                 onChange={(e) => setProfileForm({ ...profileForm, bloodGroup: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
               >
                 {["Unknown", "O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].map((bg) => (
                   <option key={bg} value={bg}>
@@ -360,37 +360,37 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Illnesses / Conditions</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Illnesses / Conditions</label>
               <input
                 type="text"
                 value={profileForm.illnesses}
                 onChange={(e) => setProfileForm({ ...profileForm, illnesses: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Allergies</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Allergies</label>
               <input
                 type="text"
                 value={profileForm.allergies}
                 onChange={(e) => setProfileForm({ ...profileForm, allergies: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-[11px] font-bold uppercase text-teal-200 mb-1">Emergency Contact</label>
+              <label className="block text-[11px] font-bold uppercase text-teal-800 dark:text-teal-200 mb-1">Emergency Contact</label>
               <input
                 type="text"
                 value={profileForm.emergencyContact}
                 onChange={(e) => setProfileForm({ ...profileForm, emergencyContact: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-800/90 border border-slate-700 text-white text-sm"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800/90 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm"
               />
             </div>
             <div className="flex items-end gap-2">
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-xs flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white dark:text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-3.5 h-3.5" />
                 {savingProfile ? "Saving..." : "Save Profile"}
@@ -398,7 +398,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               <button
                 type="button"
                 onClick={() => setEditingProfile(false)}
-                className="px-4 py-2 rounded-xl bg-white/10 text-white font-bold text-xs"
+                className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-white font-bold text-xs cursor-pointer"
               >
                 Cancel
               </button>
@@ -455,7 +455,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search checkups, medicine OCR transcripts, voice logs, chats..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
           />
         </div>
 
@@ -463,7 +463,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
           <button
             type="button"
             onClick={() => setAddingNote((v) => !v)}
-            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             Log Manual Checkup
@@ -473,14 +473,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               <button
                 type="button"
                 onClick={() => onNavigateToTab("symptom")}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:border-teal-500"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold hover:border-teal-500 cursor-pointer"
               >
                 New Symptom Check
               </button>
               <button
                 type="button"
                 onClick={() => onNavigateToTab("medicine")}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:border-teal-500"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold hover:border-teal-500 cursor-pointer"
               >
                 Scan Medicine
               </button>

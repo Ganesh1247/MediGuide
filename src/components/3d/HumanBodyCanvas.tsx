@@ -502,9 +502,100 @@ export default function HumanBodyCanvas({
     bodyRoot.add(internalGroup);
 
     const outerMeshes: THREE.Mesh[] = [];
-    const skinColor = new THREE.Color(0xdca98f);
+    const skinColorMale = new THREE.Color(0xdca98f);
+    const skinColorFemale = new THREE.Color(0xe6baa2);
 
-    const buildFemalePositions = (src: Float32Array, regionId: string): Float32Array => {
+    // Sculpted female parted hair & braided ponytail (matches front, side & back reference)
+    const femaleHairGroup = new THREE.Group();
+    const hairMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b2820,
+      roughness: 0.42,
+      metalness: 0.04,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.5,
+      transparent: true,
+      opacity: 0.0,
+    });
+
+    const buildFemaleHair = () => {
+      // Top-back cranial hair cap (leaves face & eyes completely unobstructed)
+      const backCap = new THREE.Mesh(new THREE.SphereGeometry(0.088, 28, 22), hairMat);
+      backCap.position.set(0, 1.712, -0.056);
+      backCap.scale.set(0.98, 1.06, 1.04);
+      femaleHairGroup.add(backCap);
+
+      // Left & right sleek parted hair sweeps framing temples and tucking behind ears
+      for (const sgn of [-1, 1]) {
+        const sideSweep = new THREE.Mesh(new THREE.SphereGeometry(0.058, 22, 18), hairMat);
+        sideSweep.position.set(sgn * 0.041, 1.718, -0.022);
+        sideSweep.scale.set(0.82, 1.24, 1.28);
+        sideSweep.rotation.set(0.22, sgn * 0.25, -sgn * 0.14);
+        femaleHairGroup.add(sideSweep);
+
+        const templeTuck = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.075, 8, 14), hairMat);
+        templeTuck.position.set(sgn * 0.068, 1.682, -0.052);
+        templeTuck.rotation.set(0.58, 0, sgn * 0.18);
+        femaleHairGroup.add(templeTuck);
+      }
+
+      // Gathered occipital band at nape of neck
+      const napeGather = new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 14), hairMat);
+      napeGather.position.set(0, 1.622, -0.132);
+      napeGather.scale.set(1.05, 0.85, 0.92);
+      femaleHairGroup.add(napeGather);
+
+      const hairTie = new THREE.Mesh(
+        new THREE.TorusGeometry(0.017, 0.0045, 10, 20),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      );
+      hairTie.position.set(0, 1.592, -0.150);
+      hairTie.rotation.set(Math.PI / 2 - 0.35, 0, 0);
+      femaleHairGroup.add(hairTie);
+
+      // Woven braided ponytail cascading gracefully down the upper spine
+      const braidCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 1.592, -0.150),
+        new THREE.Vector3(0, 1.515, -0.175),
+        new THREE.Vector3(0, 1.425, -0.194),
+        new THREE.Vector3(0, 1.320, -0.194),
+        new THREE.Vector3(0, 1.210, -0.172),
+        new THREE.Vector3(0, 1.135, -0.160),
+      ]);
+
+      const segments = 15;
+      for (let idx = 0; idx < segments; idx++) {
+        const t = idx / (segments - 1);
+        const pt = braidCurve.getPoint(t);
+        const sgn = idx % 2 === 0 ? 1 : -1;
+        const taper = 1.0 - t * 0.56;
+        const link = new THREE.Mesh(new THREE.SphereGeometry(0.0155 * taper, 12, 10), hairMat);
+        link.position.set(pt.x + sgn * 0.006 * taper, pt.y, pt.z);
+        link.scale.set(1.18, 1.35, 0.85);
+        link.rotation.set(0.28, 0, sgn * 0.42);
+        femaleHairGroup.add(link);
+      }
+
+      const endTie = new THREE.Mesh(
+        new THREE.TorusGeometry(0.008, 0.0025, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 })
+      );
+      endTie.position.set(0, 1.132, -0.160);
+      endTie.rotation.set(Math.PI / 2, 0, 0);
+      femaleHairGroup.add(endTie);
+
+      const brushTip = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.042, 12), hairMat);
+      brushTip.position.set(0, 1.108, -0.158);
+      brushTip.rotation.x = Math.PI - 0.08;
+      femaleHairGroup.add(brushTip);
+    };
+    buildFemaleHair();
+    femaleHairGroup.visible = false;
+    bodyRoot.add(femaleHairGroup);
+
+    const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+    // Continuous coordinate-space deformation field: guarantees 100% watertight seams across all 14 body regions
+    const buildFemalePositions = (src: Float32Array, _regionId: string): Float32Array => {
       const dst = new Float32Array(src.length);
       for (let i = 0; i < src.length; i += 3) {
         let x = src[i];
@@ -513,47 +604,103 @@ export default function HumanBodyCanvas({
         const ax = Math.abs(x);
         const sgn = x >= 0 ? 1 : -1;
 
-        const shoulderBell = Math.exp(-((y - 1.39) ** 2) / 0.014);
-        const waistBell = Math.exp(-((y - 1.05) ** 2) / 0.011);
-        const hipBell = Math.exp(-((y - 0.83) ** 2) / 0.014);
+        // Lateral arm blend (smoothly 0 inside torso/shoulders, 1 along free arm/hand)
+        const armLatWeight = clamp01((ax - 0.162) / 0.055) * clamp01((y - 0.68) / 0.12);
 
-        const isArm = regionId === "left_arm" || regionId === "right_arm" || regionId === "hands";
-        if (isArm) {
-          // Shift arms seamlessly inward to match narrower female shoulders
-          const armFollow = Math.exp(-((y - 1.39) ** 2) / 0.28);
-          x -= sgn * 0.032 * armFollow;
-          // Slightly slenderer arm silhouette
-          const armCenter = sgn * (0.20 + (1.41 - y) * 0.45);
-          x = armCenter + (x - armCenter) * 0.88;
+        // 1. Narrower shoulders & delicate clavicles
+        const shoulderBell = Math.exp(-((y - 1.425) ** 2) / 0.013);
+        const chestTaper = Math.exp(-((y - 1.32) ** 2) / 0.020);
+        if (armLatWeight > 0) {
+          // Bring arms inward seamlessly with narrower shoulders
+          const inward = 0.025 * Math.exp(-((y - 1.40) ** 2) / 0.25);
+          x -= sgn * inward * armLatWeight;
+          // Slender feminine arms & forearms
+          const armAxisX = sgn * (0.175 + Math.max(0, 1.43 - y) * 0.48);
+          x = armAxisX + (x - armAxisX) * (1 - 0.16 * armLatWeight);
+          const armAxisZ = -0.065 + Math.max(0, 1.43 - y) * 0.04;
+          z = armAxisZ + (z - armAxisZ) * (1 - 0.13 * armLatWeight);
         } else {
-          // Narrower female shoulders & ribcage
-          x *= 1 - 0.14 * shoulderBell;
-          // Tapered hourglass waist
-          x *= 1 - 0.21 * waistBell;
-          z *= 1 - 0.10 * waistBell;
-          // Wider hips / pelvis & softer gluteal curve
-          if (y >= 0.58 && y <= 0.96) {
-            x *= 1 + 0.14 * hipBell;
-            if (z < -0.025) z -= 0.024 * hipBell;
+          x *= 1 - 0.15 * shoulderBell - 0.08 * chestTaper;
+        }
+
+        // 2. Sculpted anterior female breasts (natural teardrop profile, bilateral valley at sternum)
+        if (y >= 1.15 && y <= 1.45 && ax < 0.17) {
+          const upperSoften = Math.exp(-((y - 1.40) ** 2) / 0.0025) * clamp01((z - 0.01) / 0.04);
+          z -= 0.009 * upperSoften * (1 - armLatWeight);
+
+          const dy = y - 1.268;
+          const sigmaY = dy >= 0 ? 0.070 : 0.045; // gentle top slope, fuller rounded underside
+          const vertProfile = Math.exp(-(dy ** 2) / (sigmaY * sigmaY));
+          const latProfile = Math.exp(-((ax - 0.068) ** 2) / (0.046 * 0.046));
+          const sternumSplit = clamp01((ax - 0.012) / 0.024);
+          const frontMask = clamp01((z - 0.002) / 0.040);
+
+          const breastLobe = vertProfile * latProfile * sternumSplit * frontMask * (1 - armLatWeight);
+          z += 0.058 * breastLobe;
+          x += sgn * 0.010 * breastLobe;
+          y -= 0.006 * breastLobe;
+        }
+
+        // 3. Slim hourglass waist & graceful lumbar lordosis S-curve
+        const waistBell = Math.exp(-((y - 1.055) ** 2) / 0.0095) * (1 - armLatWeight);
+        x *= 1 - 0.22 * waistBell;
+        if (z > 0) {
+          z *= 1 - 0.13 * waistBell;
+        } else {
+          // Subtle feminine lower-back curve
+          const spineCenter = clamp01((0.12 - ax) / 0.10);
+          z += 0.020 * waistBell * spineCenter * clamp01((-z - 0.02) / 0.08);
+        }
+
+        // Soften broad upper-back scapulae protrusion slightly so braid lies naturally
+        if (y >= 1.26 && y <= 1.48 && z < -0.08 && armLatWeight < 0.2) {
+          const upperBackBell = Math.exp(-((y - 1.38) ** 2) / 0.012);
+          z += 0.014 * upperBackBell * clamp01((0.14 - ax) / 0.10);
+        }
+
+        // 4. Wider curved female hips, rounded glutes & outer thigh sweep (watertight across pelvis/back/legs)
+        const hipBell = Math.exp(-((y - 0.82) ** 2) / 0.018);
+        if (y >= 0.54 && y <= 0.98 && ax < 0.20) {
+          x *= 1 + 0.165 * hipBell;
+          // Continuous outer-thigh lateral sweep matching reference front & back views
+          const thighSweep = Math.exp(-((y - 0.69) ** 2) / 0.014);
+          if (ax > 0.085) {
+            x += sgn * 0.012 * thighSweep * clamp01((ax - 0.085) / 0.06);
           }
         }
 
-        // Anatomical female bust contour on anterior chest
-        if (regionId === "chest" || (y >= 1.19 && y <= 1.40 && z > -0.005 && !isArm)) {
-          const bustBell = Math.exp(-(((ax - 0.068) ** 2) / 0.0022 + ((y - 1.295) ** 2) / 0.0026));
-          z += 0.038 * bustBell;
-          y -= 0.006 * bustBell;
+        // Bilateral gluteal roundness (posterior lower pelvis/upper thigh)
+        if (y >= 0.70 && y <= 0.94 && z < -0.025) {
+          const gluteVert = Math.exp(-((y - 0.82) ** 2) / 0.0085);
+          const gluteLat = Math.exp(-((ax - 0.068) ** 2) / (0.065 * 0.065));
+          const cleftSplit = clamp01((ax - 0.011) / 0.022);
+          const backMask = clamp01((-z - 0.03) / 0.06);
+          z -= 0.044 * gluteVert * gluteLat * cleftSplit * backMask;
         }
 
-        // Slenderer neck & softer jawline
-        if (y >= 1.47 && y <= 1.58) {
-          const neckBell = Math.exp(-((y - 1.52) ** 2) / 0.003);
-          x *= 1 - 0.12 * neckBell;
-          z *= 1 - 0.10 * neckBell;
+        // 5. Sleeker knees, sculpted calves & slender ankles/feet
+        if (y < 0.62) {
+          const legCenter = sgn * (0.105 + (0.62 - y) * 0.052);
+          const kneeTaper = Math.exp(-((y - 0.43) ** 2) / 0.007);
+          const ankleTaper = Math.exp(-((y - 0.11) ** 2) / 0.008);
+          const legShrink = 0.08 * kneeTaper + 0.13 * ankleTaper;
+          x = legCenter + (x - legCenter) * (1 - legShrink);
+          if (y < 0.12) {
+            x *= 0.91;
+            z *= 0.94;
+          }
         }
-        if (y >= 1.56 && y <= 1.65) {
-          const jawBell = Math.exp(-((y - 1.60) ** 2) / 0.0025);
-          x *= 1 - 0.10 * jawBell;
+
+        // 6. Slender female neck & softer tapered jawline
+        if (y >= 1.48 && y <= 1.57) {
+          const neckBell = Math.exp(-((y - 1.525) ** 2) / 0.0028);
+          x *= 1 - 0.14 * neckBell;
+          z = -0.035 + (z + 0.035) * (1 - 0.12 * neckBell);
+        }
+        if (y >= 1.56 && y <= 1.66) {
+          const jawBell = Math.exp(-((y - 1.60) ** 2) / 0.0024);
+          x *= 1 - 0.11 * jawBell;
+          if (z > 0.03) z -= 0.004 * jawBell;
         }
 
         dst[i] = x;
@@ -579,8 +726,8 @@ export default function HumanBodyCanvas({
             const femalePositions = buildFemalePositions(malePositions, regionId);
 
             const mat = new THREE.MeshPhysicalMaterial({
-              color: skinColor.clone(),
-              roughness: 0.56,
+              color: skinColorMale.clone(),
+              roughness: 0.54,
               metalness: 0.0,
               clearcoat: 0.06,
               clearcoatRoughness: 0.65,
@@ -718,11 +865,18 @@ export default function HumanBodyCanvas({
             arr[i] = malePos[i] + (femalePos[i] - malePos[i]) * currentMorph;
           }
           posAttr.needsUpdate = true;
-          if (currentMorph === 0.0 || currentMorph === 1.0) {
-            mesh.geometry.computeVertexNormals();
-          }
+          mesh.geometry.computeVertexNormals();
         }
       }
+
+      // Smoothly show/fade female hair & braid (turns translucent in X-Ray or when inspecting head/back)
+      const hideHairForInspect =
+        mode === "xray" || (mode === "reveal" && (activeId === "head" || activeId === "back"));
+      const targetHairOpacity = currentMorph * (hideHairForInspect ? 0.14 : 1.0);
+      hairMat.opacity += (targetHairOpacity - hairMat.opacity) * 0.18;
+      femaleHairGroup.visible = hairMat.opacity > 0.02;
+
+      const baseSkinColor = skinColorMale.clone().lerp(skinColorFemale, currentMorph);
 
       for (const mesh of outerMeshes) {
         const rid = mesh.userData.regionId as string;
@@ -746,7 +900,7 @@ export default function HumanBodyCanvas({
           mat.needsUpdate = true;
         }
 
-        const targetColor = isActive ? accentHex : skinColor;
+        const targetColor = isActive ? accentHex : baseSkinColor;
         mat.color.lerp(targetColor, 0.16);
 
         const targetEmissive = isActive ? accentHex : new THREE.Color(0x000000);
@@ -803,7 +957,7 @@ export default function HumanBodyCanvas({
             type="button"
             onClick={() => setGender("male")}
             className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all border-none cursor-pointer ${
-              gender === "male" ? "bg-accent text-black" : "bg-transparent text-text-dim hover:text-white"
+              gender === "male" ? "bg-accent text-black" : "bg-transparent text-text-dim hover:text-text-primary"
             }`}
           >
             Male
@@ -812,7 +966,7 @@ export default function HumanBodyCanvas({
             type="button"
             onClick={() => setGender("female")}
             className={`px-3 py-1 rounded-lg text-[11px] font-black transition-all border-none cursor-pointer ${
-              gender === "female" ? "bg-accent text-black" : "bg-transparent text-text-dim hover:text-white"
+              gender === "female" ? "bg-accent text-black" : "bg-transparent text-text-dim hover:text-text-primary"
             }`}
           >
             Female
@@ -832,7 +986,7 @@ export default function HumanBodyCanvas({
               type="button"
               onClick={() => setViewMode(m.id)}
               className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all border-none cursor-pointer ${
-                viewMode === m.id ? "bg-accent text-black" : "bg-transparent text-text-dim hover:text-white"
+                viewMode === m.id ? "bg-accent text-black" : "bg-transparent text-text-dim hover:text-text-primary"
               }`}
             >
               {m.label}
@@ -842,7 +996,7 @@ export default function HumanBodyCanvas({
             type="button"
             onClick={() => resetCamRef.current?.()}
             title="Reset 3D Camera"
-            className="px-2 py-1 rounded-lg text-[11px] font-black bg-transparent text-text-dim hover:text-white transition-all border-none cursor-pointer"
+            className="px-2 py-1 rounded-lg text-[11px] font-black bg-transparent text-text-dim hover:text-text-primary transition-all border-none cursor-pointer"
           >
             ↺
           </button>
@@ -870,7 +1024,7 @@ export default function HumanBodyCanvas({
               <span className="text-xl shrink-0">{activeRegionObj.icon}</span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-black text-white uppercase tracking-wide">
+                  <span className="text-xs font-black text-text-primary uppercase tracking-wide">
                     {activeRegionObj.label}
                   </span>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-accent">

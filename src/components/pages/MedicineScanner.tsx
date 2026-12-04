@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type ChangeEvent } from "react";
+import { useState, useRef, type ChangeEvent } from "react";
 import {
   Pill,
   ShieldCheck,
@@ -22,21 +22,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   identifyMedicineFromImage,
   identifyMedicineFromQuery,
-  loadSamplePrescriptions,
   MedicineScanResponse,
-  SamplePrescription,
 } from "../../services/medicineScannerService";
 import { RxCnnInferenceResult } from "../../services/handwrittenRxCnn";
 import { logMedicineScan } from "../../services/dashboardService";
-
-const MEDICINE_PRESETS = [
-  { name: "Dolo 650", dosage: "650 mg", desc: "Fever & pain relief" },
-  { name: "Augmentin", dosage: "625 mg", desc: "Antibacterial therapy" },
-  { name: "Azithrocin", dosage: "500 mg", desc: "Azithromycin Dihydrate" },
-  { name: "Maxpro", dosage: "40 mg", desc: "Esomeprazole PPI" },
-  { name: "Montair", dosage: "10 mg", desc: "Montelukast Sodium" },
-  { name: "Alatrol", dosage: "10 mg", desc: "Cetirizine Hydrochloride" },
-];
 
 export default function MedicineScanner() {
   const { activeLanguage } = useLanguage();
@@ -48,16 +37,11 @@ export default function MedicineScanner() {
   const [ocrPreview, setOcrPreview] = useState<string>("");
   const [scannedImageUrl, setScannedImageUrl] = useState<string>("");
   const [cnnResult, setCnnResult] = useState<RxCnnInferenceResult | null>(null);
-  const [samples, setSamples] = useState<SamplePrescription[]>([]);
   const [result, setResult] = useState<MedicineScanResponse | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    loadSamplePrescriptions().then(setSamples);
-  }, []);
 
   const startCamera = async () => {
     setCameraError(false);
@@ -70,7 +54,7 @@ export default function MedicineScanner() {
     } catch {
       setCameraError(true);
       setCameraActive(false);
-      setErrorText("Camera access unavailable. You can upload a prescription image, pick a test sample, or search by name.");
+      setErrorText("Camera access unavailable. You can upload a prescription image or search by name.");
     }
   };
 
@@ -269,54 +253,6 @@ export default function MedicineScanner() {
                   )}
                 </button>
               )}
-            </div>
-          </div>
-
-          {/* Dataset Test Samples for Evaluator */}
-          {samples.length > 0 && (
-            <div className="card !p-6 space-y-4 !bg-bg-elevated/25 border border-accent/20">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-black uppercase tracking-[0.2em] text-accent flex items-center gap-2">
-                  <Brain className="w-4 h-4" /> Test Handwritten Prescriptions (Dataset)
-                </p>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {samples.map((s) => (
-                  <button
-                    key={s.file}
-                    onClick={() => processImage(s.file)}
-                    className="p-2.5 rounded-2xl bg-bg-surface border border-white/10 hover:border-accent transition-all cursor-pointer flex flex-col items-center gap-1.5"
-                  >
-                    <img
-                      src={s.file}
-                      alt={`Sample ${s.brand}`}
-                      className="w-full h-12 object-contain bg-white rounded-lg p-1"
-                    />
-                    <span className="text-[10px] font-bold text-text-secondary">Test Sample</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="card !p-6 space-y-4 !bg-bg-elevated/20">
-            <div className="text-xs font-black uppercase tracking-[0.3em] text-text-dim flex items-center gap-3">
-              <div className="w-6 h-[2px] bg-accent" /> Quick Lookup Presets
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {MEDICINE_PRESETS.map((p) => (
-                <button
-                  key={p.name}
-                  onClick={() => {
-                    setSearchQuery(p.name);
-                    handleSearch(p.name);
-                  }}
-                  className="p-4 rounded-2xl bg-bg-surface border border-white/5 text-left hover:border-accent hover:bg-accent/5 transition-all group cursor-pointer shadow-lg"
-                >
-                  <p className="text-sm font-black text-white group-hover:text-accent transition-colors leading-none">{p.name}</p>
-                  <p className="text-[10px] font-black text-text-dim uppercase mt-1.5 tracking-widest">{p.dosage}</p>
-                </button>
-              ))}
             </div>
           </div>
         </div>

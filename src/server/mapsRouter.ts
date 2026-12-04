@@ -22,16 +22,38 @@ export function calculateHaversineKm(lat1: number, lng1: number, lat2: number, l
 }
 
 function isPrivateIp(ip: string): boolean {
+  const clean = ip.replace(/^::ffff:/, "").toLowerCase();
   return (
-    !ip ||
-    ip === "::1" ||
-    ip.startsWith("127.") ||
-    ip.startsWith("10.") ||
-    ip.startsWith("192.168.") ||
-    ip.startsWith("::ffff:127.") ||
-    ip.startsWith("::ffff:192.168.") ||
-    ip.startsWith("::ffff:10.")
+    !clean ||
+    clean === "::1" ||
+    clean.startsWith("127.") ||
+    clean.startsWith("10.") ||
+    clean.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(clean) ||
+    clean.startsWith("fc") ||
+    clean.startsWith("fd") ||
+    clean.startsWith("fe80:")
   );
+}
+
+function extractClientIp(req: express.Request): string {
+  const headerCandidates = [
+    req.headers["x-vercel-forwarded-for"],
+    req.headers["cf-connecting-ip"],
+    req.headers["x-real-ip"],
+    req.headers["x-forwarded-for"],
+  ];
+  for (const raw of headerCandidates) {
+    if (!raw) continue;
+    const parts = String(raw).split(",").map((s) => s.trim()).filter(Boolean);
+    for (const part of parts) {
+      if (!isPrivateIp(part)) {
+        return part.replace(/^::ffff:/, "");
+      }
+    }
+  }
+  const sock = String(req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  return isPrivateIp(sock) ? "" : sock;
 }
 
 async function queryOverpassMirrors(query: string): Promise<any[]> {
@@ -142,60 +164,95 @@ export function createMapsRouter() {
   const router = express.Router();
 
   router.get(["/api/ip-location", "/ip-location"], async (req, res) => {
-    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
-    const rawIp = forwarded || req.socket.remoteAddress || "";
-    const queryIp = isPrivateIp(rawIp) ? "" : rawIp.replace(/^::ffff:/, "");
+    const queryIp = extractClientIp(req);
 
-    try {
-      const resp = await fetchWithTimeout(
-        queryIp ? `https://ipwho.is/${encodeURIComponent(queryIp)}` : "https://ipwho.is/",
-        { headers: { "User-Agent": "MedizenAi/1.0" } },
-        5000
-      );
-      if (resp.ok) {
+    const providers = [
+      async () => {
+        const url = queryIp
+          ? `https://get.geojs.io/v1/ip/geo/${encodeURIComponent(queryIp)}.json`
+          : "https://get.geojs.io/v1/ip/geo.json";
+        const resp = await fetchWithTimeout(url, { headers: { "User-Agent": "MedizenAi/1.0" } }, 4500);
+        if (!resp.ok) return null;
         const data: any = await resp.json();
-        if (data?.success && typeof data.latitude === "number" && typeof data.longitude === "number") {
-          const label = [data.city, data.region, data.country].filter(Boolean).join(", ");
-          return res.json({
-            lat: data.latitude,
-            lng: data.longitude,
-            label: label || "Detected Area",
-            approximate: true,
-          });
+        const lat = parseFloat(data?.latitude);
+        const lng = parseFloat(data?.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        const label = [data.city, data.region, data.country].filter(Boolean).join(", ");
+        return { lat, lng, label: label || "Detected Area", approximate: true };
+      },
+      async () => {
+        const url = queryIp
+          ? `https://freeipapi.com/api/json/${encodeURIComponent(queryIp)}`
+          : "https://freeipapi.com/api/json";
+        const resp = await fetchWithTimeout(url, { headers: { "User-Agent": "MedizenAi/1.0" } }, 4500);
+        if (!resp.ok) return null;
+        const data: any = await resp.json();
+        const lat = Number(data?.latitude);
+        const lng = Number(data?.longitude);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+        const label = [data.cityName, data.regionName, data.countryName].filter(Boolean).join(", ");
+        return { lat, lng, label: label || "Detected Area", approximate: true };
+      },
+      async () => {
+        const url = queryIp ? `https://ipwho.is/${encodeURIComponent(queryIp)}` : "https://ipwho.is/";
+        const resp = await fetchWithTimeout(url, { headers: { "User-Agent": "MedizenAi/1.0" } }, 4500);
+        if (!resp.ok) return null;
+        const data: any = await resp.json();
+        if (!data?.success || typeof data.latitude !== "number" || typeof data.longitude !== "number") return null;
+        const label = [data.city, data.region, data.country].filter(Boolean).join(", ");
+        return { lat: data.latitude, lng: data.longitude, label: label || "Detected Area", approximate: true };
+      },
+      async () => {
+        const url = queryIp
+          ? `https://ipapi.co/${encodeURIComponent(queryIp)}/json/`
+          : "https://ipapi.co/json/";
+        const resp = await fetchWithTimeout(url, { headers: { "User-Agent": "MedizenAi/1.0" } }, 4500);
+        if (!resp.ok) return null;
+        const data: any = await resp.json();
+        if (typeof data?.latitude !== "number" || typeof data.longitude !== "number") return null;
+        const label = [data.city, data.region, data.country_name].filter(Boolean).join(", ");
+        return { lat: data.latitude, lng: data.longitude, label: label || "Detected Area", approximate: true };
+      },
+    ];
+
+    for (const queryProvider of providers) {
+      try {
+        const resolved = await queryProvider();
+        if (resolved) {
+          return res.json(resolved);
         }
+      } catch (err: any) {
+        console.warn("IP location provider failed:", err?.message || err);
       }
-    } catch (err: any) {
-      console.warn("ipwho.is lookup failed:", err?.message || err);
     }
 
+    return res.status(503).json({ error: "Unable to determine IP location automatically." });
+  });
+
+  router.get(["/api/reverse-geocode", "/reverse-geocode"], async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ error: "Valid lat and lng are required." });
+    }
     try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=14`;
       const resp = await fetchWithTimeout(
-        queryIp ? `https://ipapi.co/${encodeURIComponent(queryIp)}/json/` : "https://ipapi.co/json/",
-        { headers: { "User-Agent": "MedizenAi/1.0" } },
+        url,
+        { headers: { "User-Agent": "MedizenAi-ClinicalPortal/1.0", Accept: "application/json" } },
         5000
       );
-      if (resp.ok) {
-        const data: any = await resp.json();
-        if (typeof data?.latitude === "number" && typeof data.longitude === "number") {
-          const label = [data.city, data.region, data.country_name].filter(Boolean).join(", ");
-          return res.json({
-            lat: data.latitude,
-            lng: data.longitude,
-            label: label || "Detected Area",
-            approximate: true,
-          });
-        }
-      }
-    } catch (err: any) {
-      console.warn("ipapi.co lookup failed:", err?.message || err);
+      if (!resp.ok) throw new Error(`Reverse geocode error ${resp.status}`);
+      const data: any = await resp.json();
+      const addr = data?.address || {};
+      const area = addr.suburb || addr.neighbourhood || addr.town || addr.city_district;
+      const city = addr.city || addr.state_district || addr.county || addr.town || addr.village;
+      const state = addr.state;
+      const label = [area, city, state].filter(Boolean).slice(0, 3).join(", ") || data?.display_name || "";
+      return res.json({ label });
+    } catch {
+      return res.json({ label: "" });
     }
-
-    return res.json({
-      lat: 17.385,
-      lng: 78.4867,
-      label: "Hyderabad, India",
-      approximate: true,
-    });
   });
 
   router.get(["/api/geocode", "/geocode"], async (req, res) => {

@@ -14,7 +14,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import {
   attachClinicalTileLayer,
   fetchNearbyHospitals,
-  fetchApproximateLocation,
+  detectUserCoordinates,
   geocodeLocationQuery,
   buildDirectionsUrl,
   createUserMarkerIcon,
@@ -190,43 +190,29 @@ export default function NearbyHospitalsMap() {
     });
   }, [selected]);
 
-  const fallbackToApproximateLocation = useCallback(
-    async (reason?: string) => {
-      try {
-        const approx = await fetchApproximateLocation();
-        applySearchCenter(approx.lat, approx.lng, `${approx.label} (Approx.)`, radiusRef.current, 13);
-        if (reason) {
-          setInfoNote(`${reason} Showing hospitals near ${approx.label}. Search any city or click the map to change location.`);
-        }
-      } catch {
-        applySearchCenter(17.385, 78.4867, "Hyderabad, India", radiusRef.current, 13);
-      }
-    },
-    [applySearchCenter]
-  );
-
-  const locateUser = useCallback(() => {
+  const locateUser = useCallback(async () => {
     setLocating(true);
     setError(null);
+    setInfoNote(null);
 
-    if (!navigator.geolocation) {
+    try {
+      const detected = await detectUserCoordinates();
+      const zoom = detected.approximate ? 12 : 14;
+      applySearchCenter(detected.lat, detected.lng, detected.label, radiusRef.current, zoom);
+
+      if (detected.approximate) {
+        setInfoNote(
+          `${detected.fallbackReason || "GPS was unavailable."} Using approximate ISP network location (${detected.label.replace(" (Approx. Network IP)", "")}). Telecom/mobile ISPs often route via another city — type your exact city/pincode above or click anywhere on the map.`
+        );
+      }
+    } catch {
+      setError(
+        "Automatic location detection was blocked. Please type your city, area, or pincode above or click anywhere on the map to find hospitals near you."
+      );
+    } finally {
       setLocating(false);
-      fallbackToApproximateLocation("Browser GPS unavailable.");
-      return;
     }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        applySearchCenter(pos.coords.latitude, pos.coords.longitude, "Live GPS Location", radiusRef.current, 14);
-      },
-      () => {
-        setLocating(false);
-        fallbackToApproximateLocation("GPS access was unavailable.");
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-    );
-  }, [applySearchCenter, fallbackToApproximateLocation]);
+  }, [applySearchCenter]);
 
   useEffect(() => {
     if (mapReady && !userLoc) {

@@ -14,7 +14,7 @@ import {
 import {
   attachClinicalTileLayer,
   fetchNearbyHospitals,
-  fetchApproximateLocation,
+  detectUserCoordinates,
   geocodeLocationQuery,
   buildDirectionsUrl,
   createUserMarkerIcon,
@@ -295,40 +295,20 @@ export default function HospitalFinder() {
     [radius]
   );
 
-  const requestGPS = useCallback(() => {
+  const requestGPS = useCallback(async () => {
     setGpsState("requesting");
     setError(null);
 
-    const useApproxFallback = async () => {
-      try {
-        const approx = await fetchApproximateLocation();
-        const coords = { lat: approx.lat, lng: approx.lng };
-        setUserCoords(coords);
-        setGpsState("granted");
-        mapRef.current?.setView([coords.lat, coords.lng], 13);
-      } catch {
-        setGpsState("denied");
-        setError("Unable to detect location automatically. Search your city below.");
-      }
-    };
-
-    if (!navigator.geolocation) {
-      useApproxFallback();
-      return;
+    try {
+      const detected = await detectUserCoordinates();
+      const coords = { lat: detected.lat, lng: detected.lng };
+      setUserCoords(coords);
+      setGpsState("granted");
+      mapRef.current?.setView([coords.lat, coords.lng], detected.approximate ? 12 : 14);
+    } catch {
+      setGpsState("denied");
+      setError("Unable to detect location automatically. Search your city or pincode below.");
     }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        setUserCoords(coords);
-        setGpsState("granted");
-        mapRef.current?.setView([coords.lat, coords.lng], 13);
-      },
-      () => {
-        useApproxFallback();
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
-    );
   }, []);
 
   const handleCitySearch = async (e: React.FormEvent) => {

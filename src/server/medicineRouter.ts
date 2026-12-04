@@ -17,9 +17,12 @@ export interface MedicineRecord {
 
 const MEDICINE_KB: MedicineRecord[] = [
   {
-    name: "Paracetamol (Crocin / Dolo 650)",
-    generic: "Acetaminophen",
-    aliases: ["paracetamol", "acetaminophen", "crocin", "dolo", "dolo 650", "calpol", "pacimol", "tylenol", "pyrigesic"],
+    name: "Paracetamol (Crocin / Dolo 650 / Aceta / Napa)",
+    generic: "Acetaminophen / Paracetamol",
+    aliases: [
+      "paracetamol", "acetaminophen", "crocin", "dolo", "dolo 650", "calpol", "pacimol", "tylenol", "pyrigesic",
+      "ace", "aceta", "napa", "napa extend", "renova", "tamen",
+    ],
     verified: true,
     dosage: "500 mg – 650 mg tablet",
     frequency: "Every 6 hours as needed; max 4,000 mg/day",
@@ -45,9 +48,9 @@ const MEDICINE_KB: MedicineRecord[] = [
     ],
   },
   {
-    name: "Azithromycin (Azithral / Zithromax)",
+    name: "Azithromycin (Azithral / Azithrocin / Rozith)",
     generic: "Azithromycin Dihydrate",
-    aliases: ["azithromycin", "azithral", "azee", "zithromax", "azimax"],
+    aliases: ["azithromycin", "azithral", "azee", "zithromax", "azimax", "az", "azithrocin", "azyth", "romycin", "rozith", "tridosil", "zithrin"],
     verified: true,
     dosage: "500 mg / 250 mg tablet",
     frequency: "Once daily for 3–5 days as prescribed",
@@ -143,9 +146,9 @@ const MEDICINE_KB: MedicineRecord[] = [
     ],
   },
   {
-    name: "Cetirizine (Cetzine / Zyrtec)",
+    name: "Cetirizine (Cetzine / Alatrol / Rhinil)",
     generic: "Cetirizine Hydrochloride",
-    aliases: ["cetirizine", "cetzine", "zyrtec", "okacet", "alerid", "incid"],
+    aliases: ["cetirizine", "cetzine", "zyrtec", "okacet", "alerid", "incid", "alatrol", "atrizin", "cetisoft", "etizin", "rhinil"],
     verified: true,
     dosage: "10 mg antihistamine tablet",
     frequency: "Once daily, preferably in the evening",
@@ -171,9 +174,9 @@ const MEDICINE_KB: MedicineRecord[] = [
     ],
   },
   {
-    name: "Fexofenadine (Allegra)",
+    name: "Fexofenadine (Allegra / Telfast / Fexo)",
     generic: "Fexofenadine Hydrochloride",
-    aliases: ["fexofenadine", "allegra", "histafree", "fexova"],
+    aliases: ["fexofenadine", "allegra", "histafree", "fexova", "axodin", "dinafex", "fenadin", "fexo", "fexofast", "fixal", "ritch", "telfast", "vifas"],
     verified: true,
     dosage: "120 mg / 180 mg non-drowsy tablet",
     frequency: "Once daily with water (avoid fruit juice)",
@@ -325,9 +328,9 @@ const MEDICINE_KB: MedicineRecord[] = [
     ],
   },
   {
-    name: "Metronidazole (Flagyl)",
+    name: "Metronidazole (Flagyl / Metro / Amodis)",
     generic: "Metronidazole",
-    aliases: ["metronidazole", "flagyl", "metrogyl", "aristogyl"],
+    aliases: ["metronidazole", "flagyl", "metrogyl", "aristogyl", "amodis", "filmet", "flamyd", "metro", "metsina", "nidazyl"],
     verified: true,
     dosage: "400 mg tablet",
     frequency: "Three times daily after meals as prescribed",
@@ -376,6 +379,102 @@ const MEDICINE_KB: MedicineRecord[] = [
     sideEffects: "Mild nausea if drunk too quickly.",
     contraindications: "Intestinal obstruction, severe persistent vomiting, or anuria.",
     interactions: [],
+  },
+  {
+    name: "Esomeprazole (Maxpro / Sergel / Nexum)",
+    generic: "Esomeprazole Magnesium",
+    aliases: ["esomeprazole", "esonix", "esoral", "exium", "maxima", "maxpro", "nexcap", "nexum", "opton", "progut", "sergel", "nexium"],
+    verified: true,
+    dosage: "20 mg / 40 mg gastro-resistant capsule",
+    frequency: "Once daily 30–60 minutes before breakfast",
+    sideEffects: "Headache, mild abdominal bloating, nausea, or low magnesium on prolonged therapy.",
+    contraindications: "Known hypersensitivity to proton pump inhibitors or concurrent rilpivirine.",
+    interactions: [
+      { drug: "Clopidogrel", risk: "May reduce CYP2C19 activation of clopidogrel." },
+      { drug: "Methotrexate", risk: "High-dose methotrexate elimination may be delayed." },
+    ],
+  },
+  {
+    name: "Montelukast (Montair / Monas / Lumona)",
+    generic: "Montelukast Sodium",
+    aliases: ["montelukast", "lumona", "m-kast", "monas", "montair", "montene", "montex", "odmon", "provair", "trilock", "singulair"],
+    verified: true,
+    dosage: "10 mg film-coated tablet (5 mg chewable pediatric)",
+    frequency: "Once daily in the evening for asthma/allergic rhinitis prophylaxis",
+    sideEffects: "Mild headache, upper respiratory discomfort, or rare sleep/mood changes.",
+    contraindications: "Not for acute asthma attack relief; hypersensitivity to montelukast.",
+    interactions: [
+      { drug: "Phenobarbital / Rifampin", risk: "Hepatic enzyme induction lowers montelukast levels." },
+    ],
+  },
+  {
+    name: "Baclofen (Beklo / Baclon / Flexibac)",
+    generic: "Baclofen (Muscle Relaxant)",
+    aliases: ["baclofen", "bacaid", "backtone", "baclon", "bacmax", "beklo", "flexibac", "flexilax", "lioresal"],
+    verified: true,
+    dosage: "10 mg tablet (titrated clinically)",
+    frequency: "Usually 2–3 times daily with food; never stop abruptly",
+    sideEffects: "Drowsiness, dizziness, muscle weakness, nausea, or fatigue.",
+    contraindications: "Hypersensitivity; caution in renal impairment, epilepsy, and peptic ulcer disease.",
+    interactions: [
+      { drug: "Alcohol / CNS Depressants", risk: "Severe additive sedation and respiratory depression." },
+      { drug: "Antihypertensives", risk: "May potentiate blood pressure reduction." },
+    ],
+  },
+  {
+    name: "Fluconazole (Flugal / Canazole / Diflu)",
+    generic: "Fluconazole (Antifungal)",
+    aliases: ["fluconazole", "canazole", "candinil", "conaz", "diflu", "flugal", "lucan-r", "omastin", "forcan"],
+    verified: true,
+    dosage: "150 mg single dose or 50–200 mg daily",
+    frequency: "As prescribed by physician based on fungal infection site",
+    sideEffects: "Nausea, abdominal discomfort, headache, or transient liver enzyme elevation.",
+    contraindications: "QT-prolonging drugs (terfenadine/cisapride/pimozide) and severe azole allergy.",
+    interactions: [
+      { drug: "Warfarin", risk: "Markedly increases prothrombin time / INR." },
+      { drug: "Statins / Sulfonylureas", risk: "Inhibits CYP2C9/CYP3A4 metabolism." },
+    ],
+  },
+  {
+    name: "Ketoconazole (Ketoral / Nizoder / Dancel)",
+    generic: "Ketoconazole (Topical Shampoo / Cream / Tablet)",
+    aliases: ["ketoconazole", "dancel", "ketocon", "ketoral", "ketotab", "ketozol", "nizoder", "nizoral"],
+    verified: true,
+    dosage: "2% topical shampoo/cream (or 200 mg tablet when strictly prescribed)",
+    frequency: "Topical: 2–3 times weekly on affected area; oral only under specialist monitoring",
+    sideEffects: "Topical: mild scalp/skin dryness. Oral: nausea or significant hepatotoxicity risk.",
+    contraindications: "Acute/chronic liver disease (oral form); hypersensitivity to azole antifungals.",
+    interactions: [
+      { drug: "Simvastatin / Atorvastatin (Oral)", risk: "Strong CYP3A4 inhibition increases myopathy risk." },
+      { drug: "QT-prolonging Agents", risk: "Risk of cardiac arrhythmias with systemic use." },
+    ],
+  },
+  {
+    name: "Clonazepam (Rivotril / Disopan / Denixil)",
+    generic: "Clonazepam (Benzodiazepine)",
+    aliases: ["clonazepam", "denixil", "disopan", "leptic", "rivotril", "klonopin"],
+    verified: true,
+    dosage: "0.5 mg / 1 mg / 2 mg prescription tablet",
+    frequency: "Strictly as prescribed; avoid abrupt discontinuation",
+    sideEffects: "Drowsiness, impaired coordination, dizziness, and physical dependence risk.",
+    contraindications: "Severe respiratory insufficiency, acute narrow-angle glaucoma, severe liver disease, sleep apnea.",
+    interactions: [
+      { drug: "Opioids / Alcohol", risk: "Life-threatening sedation and respiratory depression." },
+      { drug: "Other CNS Depressants", risk: "Additive psychomotor impairment." },
+    ],
+  },
+  {
+    name: "Vitamin B Complex + Zinc (Bicozin)",
+    generic: "Multivitamin B-Complex + Elemental Zinc",
+    aliases: ["bicozin", "b complex", "vitamin b", "becosules", "zincovit"],
+    verified: true,
+    dosage: "Standard daily nutritional tablet/syrup",
+    frequency: "Once daily after a meal",
+    sideEffects: "Bright yellow urine (harmless riboflavin) or mild nausea if taken empty-stomach.",
+    contraindications: "Hypersensitivity to any vitamin component or severe copper deficiency with excess zinc.",
+    interactions: [
+      { drug: "Tetracyclines / Fluoroquinolones", risk: "Zinc may chelate antibiotics; separate doses by 2 hours." },
+    ],
   },
 ];
 
@@ -473,8 +572,8 @@ export function createMedicineRouter() {
   });
 
   router.post(["/api/identify-medicine", "/identify-medicine"], async (req, res) => {
-    const { text, image, ocrText, language } = req.body || {};
-    const combinedQuery = [text, ocrText].filter(Boolean).join(" ").trim();
+    const { text, image, ocrText, predictedBrand, predictedConfidence, language } = req.body || {};
+    const combinedQuery = [text, predictedBrand, ocrText].filter(Boolean).join(" ").trim();
 
     if (!image && !combinedQuery) {
       return res.status(400).json({ error: "Please provide a medicine name, OCR text, or image." });
@@ -551,10 +650,16 @@ Output JSON shape:
       }
     }
 
-    // 2. Try curated/trained local pharmacopeia match (fast & verified for Indian + global drugs)
-    const kbMatch = findMedicineInKnowledgeBase(combinedQuery);
+    // 2. Try curated/trained local pharmacopeia match (fast & verified for Indian/BD + global drugs)
+    const primaryTarget = (text || predictedBrand || ocrText || "").trim();
+    const kbMatch = findMedicineInKnowledgeBase(primaryTarget) || findMedicineInKnowledgeBase(combinedQuery);
     if (kbMatch && kbMatch.score >= 70) {
-      return res.json(kbMatch);
+      return res.json({
+        ...kbMatch,
+        source: predictedBrand
+          ? `HandwrittenRxCNN (${predictedBrand}${predictedConfidence ? ` · ${predictedConfidence}%` : ""}) + Clinical Registry`
+          : "Clinical Pharmacopeia Registry",
+      });
     }
 
     // 3. Try live OpenFDA Drug Label API extraction

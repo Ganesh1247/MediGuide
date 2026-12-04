@@ -1,0 +1,32 @@
+[
+  {
+    "file": "/samples/rx/aceta_0.png",
+    "brand": "Aceta",
+    "generic": "Paracetamol"
+  },
+  {
+    "file": "/samples/rx/alatrol_20.png",
+    "brand": "Alatrol",
+    "generic": "Cetirizine Hydrochloride"
+  },
+  {
+    "file": "/samples/rx/azithrocin_60.png",
+    "brand": "Azithrocin",
+    "generic": "Azithromycin Dihydrate"
+  },
+  {
+    "file": "/samples/rx/maxpro_470.png",
+    "brand": "Maxpro",
+    "generic": "Esomeprazole"
+  },
+  {
+    "file": "/samples/rx/metro_480.png",
+    "brand": "Metro",
+    "generic": "Metronidazole"
+  },
+  {
+    "file": "/samples/rx/montair_510.png",
+    "brand": "Montair",
+    "generic": "Montelukast Sodium"
+  }
+]

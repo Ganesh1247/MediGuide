@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/MediGuide.iml" filepath="$PROJECT_DIR$/.idea/MediGuide.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/MedizenAi.iml" filepath="$PROJECT_DIR$/.idea/MedizenAi.iml" />
     </modules>
   </component>
 </project>

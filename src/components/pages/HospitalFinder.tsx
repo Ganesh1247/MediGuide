@@ -1,12 +1,25 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import L from "leaflet";
 import {
-  MapPin, Phone, Navigation, RefreshCw, ExternalLink,
-  Search, Locate, X, AlertCircle, ChevronRight, Loader2,
-  Heart, Brain, Bone, Baby, Eye, Smile, Filter
+  Phone,
+  Navigation,
+  RefreshCw,
+  Search,
+  Locate,
+  AlertCircle,
+  Loader2,
+  Filter,
+  MapPin,
 } from "lucide-react";
+import {
+  attachClinicalTileLayer,
+  fetchNearbyHospitals,
+  fetchApproximateLocation,
+  geocodeLocationQuery,
+  buildDirectionsUrl,
+  createUserMarkerIcon,
+} from "../../utils/clinicalMap";
 
-// ─── Types ──────────────────────────────────────────────────────────────────
 interface Hospital {
   id: number;
   name: string;
@@ -27,9 +40,9 @@ interface HospitalType {
   bg: string;
   description: string;
   overpassFilter: string;
+  fallbackTerm: string;
 }
 
-// ─── Hospital Type Definitions ───────────────────────────────────────────────
 const HOSPITAL_TYPES: HospitalType[] = [
   {
     id: "general",
@@ -38,7 +51,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--red-alert)",
     bg: "var(--red-muted)",
     description: "24/7 emergency departments & multi-specialty hospitals",
-    overpassFilter: `node["amenity"="hospital"](around:{RADIUS},{LAT},{LNG});way["amenity"="hospital"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"](around:{RADIUS},{LAT},{LNG});nwr["healthcare"="hospital"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "hospital",
   },
   {
     id: "cardiology",
@@ -47,7 +61,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--red-alert)",
     bg: "var(--red-muted)",
     description: "Heart hospitals, cardiac care centres & cath labs",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"cardiology|cardiac"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Cc]ardiac|[Hh]eart|[Cc]ardio"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"cardiology|cardiac"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Cc]ardiac|[Hh]eart|[Cc]ardio"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "heart hospital",
   },
   {
     id: "neurology",
@@ -56,7 +71,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "#A78BFA",
     bg: "rgba(167,139,250,0.12)",
     description: "Neuro hospitals, stroke centres & brain surgery",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"neurology|neurosurgery"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Nn]euro|[Bb]rain|[Ss]troke"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"neurology|neurosurgery"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Nn]euro|[Bb]rain|[Ss]troke"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "neuro hospital",
   },
   {
     id: "orthopedic",
@@ -65,7 +81,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--amber-warn)",
     bg: "var(--amber-muted)",
     description: "Bone & joint hospitals, fracture care & sports medicine",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"orthopaedics|orthopedics"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Oo]rtho|[Bb]one|[Jj]oint"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"orthopaedics|orthopedics"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Oo]rtho|[Bb]one|[Jj]oint"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "orthopedic hospital",
   },
   {
     id: "maternity",
@@ -74,7 +91,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "#EC4899",
     bg: "rgba(236,72,153,0.1)",
     description: "Maternity hospitals, gynaecology & women's health",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"gynaecology|maternity|obstetrics"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Mm]ater|[Ww]omen|[Gg]yne|[Ll]ady"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"gynaecology|maternity|obstetrics"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Mm]ater|[Ww]omen|[Gg]yne|[Ll]ady"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "maternity hospital",
   },
   {
     id: "cancer",
@@ -83,7 +101,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "#6EE7B7",
     bg: "rgba(110,231,183,0.1)",
     description: "Cancer hospitals, chemotherapy & radiation centres",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"oncology|cancer"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Cc]ancer|[Oo]nco"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"oncology|cancer"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Cc]ancer|[Oo]nco"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "cancer hospital",
   },
   {
     id: "eye",
@@ -92,7 +111,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--blue)",
     bg: "var(--blue-muted)",
     description: "Eye hospitals, lasik centres & ophthalmic surgery",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"ophthalmology"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Ee]ye|[Oo]phthal|[Vv]ision|[Ss]ankar"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"ophthalmology"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Ee]ye|[Oo]phthal|[Vv]ision|[Ss]ankar"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "eye hospital",
   },
   {
     id: "dental",
@@ -101,7 +121,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--blue)",
     bg: "var(--blue-muted)",
     description: "Dental hospitals, orthodontics & oral surgery",
-    overpassFilter: `node["amenity"="dentist"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Dd]ental|[Oo]ral"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="dentist"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Dd]ental|[Oo]ral"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "dental clinic",
   },
   {
     id: "psychiatric",
@@ -110,7 +131,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "#A78BFA",
     bg: "rgba(167,139,250,0.12)",
     description: "Mental health hospitals, psychiatric care & rehabilitation",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"psychiatry|mental_health"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Mm]ental|[Pp]sychi|[Rr]ehab"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"psychiatry|mental_health"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Mm]ental|[Pp]sychi|[Rr]ehab"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "psychiatric hospital",
   },
   {
     id: "dialysis",
@@ -119,7 +141,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--blue)",
     bg: "var(--blue-muted)",
     description: "Nephrology hospitals, dialysis centres & kidney care",
-    overpassFilter: `node["amenity"="hospital"]["healthcare:speciality"~"nephrology|dialysis"](around:{RADIUS},{LAT},{LNG});node["amenity"="hospital"]["name"~"[Kk]idney|[Nn]ephro|[Dd]ialys"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="hospital"]["healthcare:speciality"~"nephrology|dialysis"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="hospital"]["name"~"[Kk]idney|[Nn]ephro|[Dd]ialys"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "kidney hospital",
   },
   {
     id: "pharmacy",
@@ -128,7 +151,8 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--green-ok)",
     bg: "var(--green-muted)",
     description: "24-hour pharmacies, medical stores & drug dispensaries",
-    overpassFilter: `node["amenity"="pharmacy"](around:{RADIUS},{LAT},{LNG});`
+    overpassFilter: `nwr["amenity"="pharmacy"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "pharmacy",
   },
   {
     id: "clinic",
@@ -137,30 +161,10 @@ const HOSPITAL_TYPES: HospitalType[] = [
     color: "var(--green-ok)",
     bg: "var(--green-muted)",
     description: "General clinics, primary health centres & outpatient facilities",
-    overpassFilter: `node["amenity"="clinic"](around:{RADIUS},{LAT},{LNG});node["amenity"="health_post"](around:{RADIUS},{LAT},{LNG});`
-  }
+    overpassFilter: `nwr["amenity"="clinic"](around:{RADIUS},{LAT},{LNG});nwr["amenity"="health_post"](around:{RADIUS},{LAT},{LNG});nwr["healthcare"="clinic"](around:{RADIUS},{LAT},{LNG});`,
+    fallbackTerm: "clinic",
+  },
 ];
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-    Math.cos((lat2 * Math.PI) / 180) *
-    Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-function buildOverpassQuery(filter: string, radius: number, lat: number, lng: number) {
-  const filled = filter
-    .replaceAll("{RADIUS}", String(radius))
-    .replaceAll("{LAT}", String(lat))
-    .replaceAll("{LNG}", String(lng));
-  return `[out:json][timeout:30];(${filled});out body;>;out skel qt;`;
-}
 
 function makeIcon(color: string) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40" width="28" height="36">
@@ -177,22 +181,14 @@ function makeIcon(color: string) {
   });
 }
 
-function userIcon() {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="28" height="28">
-    <circle cx="16" cy="16" r="14" fill="#F97316" opacity="0.9" stroke="white" stroke-width="2"/>
-    <circle cx="16" cy="16" r="5" fill="white"/>
-  </svg>`;
-  return L.divIcon({ html: svg, className: "", iconSize: [28, 28], iconAnchor: [14, 14] });
-}
-
 const RADIUS_OPTIONS = [
   { label: "1 km", value: 1000 },
   { label: "3 km", value: 3000 },
   { label: "5 km", value: 5000 },
   { label: "10 km", value: 10000 },
+  { label: "25 km", value: 25000 },
 ];
 
-// ─── Component ───────────────────────────────────────────────────────────────
 export default function HospitalFinder() {
   const [selectedType, setSelectedType] = useState<HospitalType | null>(null);
   const [radius, setRadius] = useState(5000);
@@ -203,29 +199,25 @@ export default function HospitalFinder() {
   const [error, setError] = useState<string | null>(null);
   const [selectedHospital, setSelectedHospital] = useState<Hospital | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [locationInput, setLocationInput] = useState("");
 
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
 
-  // ── Init Map ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [20.5937, 78.9629], // India center
+      center: [20.5937, 78.9629],
       zoom: 5,
       zoomControl: true,
       attributionControl: false,
     });
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-    }).addTo(map);
-
-    const markersLayer = L.layerGroup().addTo(map);
-    markersLayerRef.current = markersLayer;
+    attachClinicalTileLayer(map, 19);
+    markersLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
     return () => {
@@ -234,17 +226,18 @@ export default function HospitalFinder() {
     };
   }, []);
 
-  // ── Update markers when hospitals change ─────────────────────────────────
   useEffect(() => {
     if (!markersLayerRef.current || !mapRef.current) return;
     markersLayerRef.current.clearLayers();
 
     if (userCoords) {
-      if (userMarkerRef.current) userMarkerRef.current.remove();
-      const um = L.marker([userCoords.lat, userCoords.lng], { icon: userIcon(), zIndexOffset: 1000 })
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = L.marker([userCoords.lat, userCoords.lng], {
+        icon: createUserMarkerIcon(),
+        zIndexOffset: 1000,
+      })
         .addTo(mapRef.current)
-        .bindPopup("<b style='color:var(--accent)'>📍 Your Location</b>");
-      userMarkerRef.current = um;
+        .bindPopup("<b style='color:var(--accent)'>📍 Search Center</b>");
     }
 
     hospitals.forEach((h) => {
@@ -265,21 +258,64 @@ export default function HospitalFinder() {
     if (hospitals.length > 0 && userCoords) {
       const group = L.featureGroup([
         ...hospitals.map((h) => L.marker([h.lat, h.lng])),
-        L.marker([userCoords.lat, userCoords.lng])
+        L.marker([userCoords.lat, userCoords.lng]),
       ]);
-      mapRef.current?.fitBounds(group.getBounds().pad(0.15));
+      mapRef.current.fitBounds(group.getBounds().pad(0.15));
     }
   }, [hospitals, userCoords, selectedType]);
 
-  // ── Request GPS ─────────────────────────────────────────────────────────────
+  const fetchHospitalsForCoords = useCallback(
+    async (type: HospitalType, coords: { lat: number; lng: number }, rad = radius) => {
+      setLoading(true);
+      setError(null);
+      setHospitals([]);
+      setSelectedHospital(null);
+
+      try {
+        const data = await fetchNearbyHospitals({
+          lat: coords.lat,
+          lng: coords.lng,
+          radius: rad,
+          overpassFilter: type.overpassFilter,
+          fallbackTerm: type.fallbackTerm,
+        });
+        const results = data.hospitals || [];
+        setHospitals(results);
+
+        if (results.length === 0) {
+          setError(`No ${type.label} facilities found near this location. Try increasing the search radius or searching a nearby city.`);
+        }
+        setTimeout(() => mapRef.current?.invalidateSize(), 100);
+      } catch {
+        setError("Failed to fetch hospitals. Please check your internet connection and try again.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [radius]
+  );
+
   const requestGPS = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGpsState("denied");
-      setError("Your browser doesn't support geolocation.");
-      return;
-    }
     setGpsState("requesting");
     setError(null);
+
+    const useApproxFallback = async () => {
+      try {
+        const approx = await fetchApproximateLocation();
+        const coords = { lat: approx.lat, lng: approx.lng };
+        setUserCoords(coords);
+        setGpsState("granted");
+        mapRef.current?.setView([coords.lat, coords.lng], 13);
+      } catch {
+        setGpsState("denied");
+        setError("Unable to detect location automatically. Search your city below.");
+      }
+    };
+
+    if (!navigator.geolocation) {
+      useApproxFallback();
+      return;
+    }
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -287,106 +323,58 @@ export default function HospitalFinder() {
         setUserCoords(coords);
         setGpsState("granted");
         mapRef.current?.setView([coords.lat, coords.lng], 13);
-        if (userMarkerRef.current) userMarkerRef.current.remove();
-        const um = L.marker([coords.lat, coords.lng], { icon: userIcon(), zIndexOffset: 1000 })
-          .addTo(mapRef.current!)
-          .bindPopup("<b>📍 Your Location</b>")
-          .openPopup();
-        userMarkerRef.current = um;
       },
-      (err) => {
-        setGpsState("denied");
-        setError(
-          err.code === 1
-            ? "Location access denied. Please enable GPS in your browser settings and try again."
-            : "Unable to get your location. Please check your device GPS."
-        );
+      () => {
+        useApproxFallback();
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
     );
   }, []);
 
-  // ── Fetch Hospitals ─────────────────────────────────────────────────────────
-  const fetchHospitals = useCallback(async (type: HospitalType) => {
-    if (!userCoords) return;
-    setLoading(true);
+  const handleCitySearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = locationInput.trim();
+    if (!q) return;
+
     setError(null);
-    setHospitals([]);
-    setSelectedHospital(null);
-
     try {
-      const query = buildOverpassQuery(type.overpassFilter, radius, userCoords.lat, userCoords.lng);
-      const res = await fetch("https://overpass-api.de/api/interpreter", {
-        method: "POST",
-        body: query,
-      });
-      if (!res.ok) throw new Error("Overpass API error");
-      const data = await res.json();
-
-      const seen = new Set<number>();
-      const results: Hospital[] = [];
-
-      for (const el of data.elements) {
-        if (!el.lat || !el.lng) continue;
-        if (seen.has(el.id)) continue;
-        seen.add(el.id);
-
-        const name = el.tags?.name || el.tags?.["name:en"] || "Unnamed Facility";
-        if (name === "Unnamed Facility" && !el.tags?.["amenity"]) continue;
-
-        const dist = haversineKm(userCoords.lat, userCoords.lng, el.lat, el.lng);
-        results.push({
-          id: el.id,
-          name,
-          lat: el.lat,
-          lng: el.lng,
-          type: el.tags?.amenity || "hospital",
-          phone: el.tags?.phone || el.tags?.["contact:phone"],
-          website: el.tags?.website || el.tags?.["contact:website"],
-          address: [
-            el.tags?.["addr:housenumber"],
-            el.tags?.["addr:street"],
-            el.tags?.["addr:city"],
-          ].filter(Boolean).join(", ") || el.tags?.["addr:full"],
-          distance: dist,
-        });
-      }
-
-      results.sort((a, b) => (a.distance ?? 99) - (b.distance ?? 99));
-      setHospitals(results.slice(0, 40));
-
+      const results = await geocodeLocationQuery(q);
       if (results.length === 0) {
-        setError(`No ${type.label} facilities found within ${radius / 1000} km of your location. Try increasing the search radius.`);
+        setError(`Could not find location "${q}".`);
+        return;
       }
-    } catch (e: any) {
-      setError("Failed to fetch hospitals. Check your internet connection and try again.");
-    } finally {
-      setLoading(false);
+      const best = { lat: results[0].lat, lng: results[0].lng };
+      setUserCoords(best);
+      setGpsState("granted");
+      mapRef.current?.setView([best.lat, best.lng], 13);
+      if (selectedType) {
+        fetchHospitalsForCoords(selectedType, best, radius);
+      }
+    } catch {
+      setError("Location lookup failed. Please try again.");
     }
-  }, [userCoords, radius]);
+  };
 
-  // Re-fetch when radius changes and a type is already selected
   useEffect(() => {
     if (selectedType && userCoords && gpsState === "granted") {
-      fetchHospitals(selectedType);
+      fetchHospitalsForCoords(selectedType, userCoords, radius);
     }
   }, [radius]);
 
   const handleTypeSelect = (type: HospitalType) => {
     setSelectedType(type);
-    if (gpsState !== "granted") {
+    if (!userCoords) {
       requestGPS();
     } else {
-      fetchHospitals(type);
+      fetchHospitalsForCoords(type, userCoords, radius);
     }
   };
 
-  // Trigger fetch once GPS granted (after type was already selected)
   useEffect(() => {
-    if (gpsState === "granted" && selectedType && hospitals.length === 0 && !loading) {
-      fetchHospitals(selectedType);
+    if (gpsState === "granted" && selectedType && userCoords && hospitals.length === 0 && !loading) {
+      fetchHospitalsForCoords(selectedType, userCoords, radius);
     }
-  }, [gpsState]);
+  }, [gpsState, userCoords]);
 
   const filtered = hospitals.filter((h) =>
     h.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -394,20 +382,34 @@ export default function HospitalFinder() {
 
   return (
     <div className="space-y-6 py-6 animate-fadeIn">
-
-      {/* ── Header ──────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
         <div>
           <h1 className="section-title flex items-center gap-2">
             <span style={{ color: "var(--accent)" }}>🏥</span> Hospital Finder
           </h1>
           <p className="section-subtitle">
-            Select the type of care you need — we'll find the nearest facilities using your live GPS location.
+            Select the type of care you need — we'll find the nearest facilities using your live GPS location or any city.
           </p>
         </div>
 
-        {/* Radius selector */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <form onSubmit={handleCitySearch} className="flex gap-1.5">
+            <div style={{ position: "relative" }}>
+              <MapPin className="w-3.5 h-3.5" style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--accent)" }} />
+              <input
+                type="text"
+                className="input"
+                placeholder="Search any city..."
+                value={locationInput}
+                onChange={(e) => setLocationInput(e.target.value)}
+                style={{ paddingLeft: 30, paddingTop: 6, paddingBottom: 6, fontSize: 12, width: 170 }}
+              />
+            </div>
+            <button type="submit" className="btn-secondary" style={{ padding: "6px 12px", fontSize: 12 }}>
+              Go
+            </button>
+          </form>
+
           <Filter className="w-3.5 h-3.5" style={{ color: "var(--text-dim)" }} />
           <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>Radius:</span>
           <div className="flex gap-1">
@@ -434,7 +436,6 @@ export default function HospitalFinder() {
         </div>
       </div>
 
-      {/* ── GPS Status Banner ───────────────────────────────────────────────── */}
       {gpsState === "idle" && (
         <div
           className="card p-4 flex items-center gap-3 cursor-pointer"
@@ -445,7 +446,7 @@ export default function HospitalFinder() {
           <div style={{ flex: 1 }}>
             <p style={{ fontWeight: 700, fontSize: 14, color: "var(--text-primary)" }}>Enable GPS Location</p>
             <p style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
-              We need your location to find hospitals near you. Tap to enable — then select a hospital type below.
+              We need your location to find hospitals near you. Tap to enable or search a city above.
             </p>
           </div>
           <button className="btn-primary" style={{ fontSize: 12 }}>
@@ -458,7 +459,7 @@ export default function HospitalFinder() {
         <div className="card p-4 flex items-center gap-3" style={{ borderColor: "var(--border-accent)" }}>
           <Loader2 className="w-5 h-5 animate-spin shrink-0" style={{ color: "var(--accent)" }} />
           <p style={{ fontSize: 14, color: "var(--text-secondary)" }}>
-            Requesting location access — please allow GPS in your browser popup…
+            Acquiring location…
           </p>
         </div>
       )}
@@ -467,9 +468,9 @@ export default function HospitalFinder() {
         <div className="card p-4 flex items-start gap-3" style={{ borderColor: "var(--red-alert)", background: "var(--red-muted)" }}>
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" style={{ color: "var(--red-alert)" }} />
           <div style={{ flex: 1 }}>
-            <p style={{ fontWeight: 700, fontSize: 14, color: "var(--red-alert)" }}>Location Access Denied</p>
+            <p style={{ fontWeight: 700, fontSize: 14, color: "var(--red-alert)" }}>Location Access Unavailable</p>
             <p style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 3 }}>
-              {error || "Please enable location permissions in your browser settings, then try again."}
+              {error || "Search any city above or retry GPS."}
             </p>
           </div>
           <button className="btn-secondary" style={{ fontSize: 12 }} onClick={requestGPS}>
@@ -479,12 +480,13 @@ export default function HospitalFinder() {
       )}
 
       {gpsState === "granted" && (
-        <div className="card p-3 flex items-center gap-2.5"
+        <div
+          className="card p-3 flex items-center gap-2.5"
           style={{ borderColor: "var(--green-ok)", background: "var(--green-muted)" }}
         >
           <span className="w-2 h-2 rounded-full animate-pulse" style={{ background: "var(--green-ok)", flexShrink: 0 }} />
           <p style={{ fontSize: 13, color: "var(--green-ok)", fontWeight: 600 }}>
-            GPS Active — Location acquired
+            Location Active
           </p>
           <span style={{ fontSize: 12, color: "var(--text-dim)", marginLeft: "auto" }}>
             {userCoords?.lat.toFixed(4)}°N, {userCoords?.lng.toFixed(4)}°E
@@ -492,7 +494,6 @@ export default function HospitalFinder() {
         </div>
       )}
 
-      {/* ── Hospital Type Grid ───────────────────────────────────────────────── */}
       <div>
         <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text-secondary)", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 12 }}>
           Select the type of hospital you need:
@@ -532,7 +533,6 @@ export default function HospitalFinder() {
         </div>
       </div>
 
-      {/* ── Selected Type Details ────────────────────────────────────────────── */}
       {selectedType && (
         <div className="card p-4 flex items-center gap-4" style={{ borderColor: selectedType.color + "40", background: selectedType.bg }}>
           <span style={{ fontSize: 32 }}>{selectedType.emoji}</span>
@@ -554,7 +554,6 @@ export default function HospitalFinder() {
         </div>
       )}
 
-      {/* ── Error Banner ─────────────────────────────────────────────────────── */}
       {error && !loading && gpsState === "granted" && (
         <div className="card p-4 flex items-start gap-3" style={{ borderColor: "var(--amber-warn)", background: "var(--amber-muted)" }}>
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: "var(--amber-warn)" }} />
@@ -562,11 +561,8 @@ export default function HospitalFinder() {
         </div>
       )}
 
-      {/* ── Map + Results ────────────────────────────────────────────────────── */}
       {(selectedType || hospitals.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-
-          {/* Map */}
           <div
             className="lg:col-span-7 card overflow-hidden"
             style={{ height: 480, padding: 0, position: "relative" }}
@@ -586,9 +582,7 @@ export default function HospitalFinder() {
             )}
           </div>
 
-          {/* Results List */}
           <div className="lg:col-span-5 flex flex-col gap-3">
-            {/* Search */}
             <div style={{ position: "relative" }}>
               <Search className="w-4 h-4" style={{
                 position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)",
@@ -604,7 +598,6 @@ export default function HospitalFinder() {
               />
             </div>
 
-            {/* Hospital Cards */}
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 420, overflowY: "auto" }}
               className="no-scrollbar"
             >
@@ -679,7 +672,7 @@ export default function HospitalFinder() {
 
                     <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end", flexShrink: 0 }}>
                       <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`}
+                        href={buildDirectionsUrl(h.lat, h.lng, userCoords)}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
@@ -697,7 +690,6 @@ export default function HospitalFinder() {
         </div>
       )}
 
-      {/* ── Empty state ──────────────────────────────────────────────────────── */}
       {!selectedType && gpsState !== "idle" && (
         <div className="card p-12 text-center">
           <p style={{ fontSize: 40, marginBottom: 12 }}>🏥</p>
@@ -709,7 +701,6 @@ export default function HospitalFinder() {
           </p>
         </div>
       )}
-
     </div>
   );
 }

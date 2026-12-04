@@ -31,7 +31,7 @@ export default function AIAssistant() {
       setMessages([{
         id: "greeting",
         role: "assistant",
-        content: t("hello_greeting") || "Hello! I am your MediGuide Clinical AI Assistant.",
+        content: t("hello_greeting") || "Hello! I am your Medizen Ai Clinical AI Assistant.",
         timestamp: new Date()
       }]);
     }
@@ -102,7 +102,7 @@ export default function AIAssistant() {
                 </div>
                 <div>
                   <h3 className="font-display font-black text-base sm:text-lg text-white tracking-tight">Clinical AI</h3>
-                  <p className="text-[9px] font-black text-accent uppercase tracking-[0.25em]">MediGuide Synapse v3.0</p>
+                  <p className="text-[9px] font-black text-accent uppercase tracking-[0.25em]">Medizen Ai Synapse v3.0</p>
                 </div>
               </div>
               <button onClick={() => setIsOpen(false)} title="Close assistant" aria-label="Close assistant" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/5 flex items-center justify-center text-text-dim hover:text-white transition-all cursor-pointer border-none">

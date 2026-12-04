@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect } from "react";
 import { LANGUAGES, translations, LanguageCode, Language } from "../data/translations";
 
 interface LanguageContextProps {
@@ -16,7 +16,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeTranslations, setActiveTranslations] = useState<Record<string, string>>(translations["en"]);
 
   useEffect(() => {
-    const savedLang = localStorage.getItem("mediguide_language") as LanguageCode;
+    const savedLang = localStorage.getItem("medizen_ai_language") as LanguageCode;
     if (savedLang && translations[savedLang]) {
       setLanguageState(savedLang);
     }
@@ -53,7 +53,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const setLanguage = (lang: LanguageCode) => {
     if (translations[lang]) {
       setLanguageState(lang);
-      localStorage.setItem("mediguide_language", lang);
+      localStorage.setItem("medizen_ai_language", lang);
     }
   };
 

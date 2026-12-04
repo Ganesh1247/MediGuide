@@ -282,7 +282,7 @@ export default function Emergency() {
         <Activity className="w-8 h-8 text-accent mx-auto animate-pulse" />
         <p className="text-xs text-text-dim font-black uppercase tracking-[0.4em]">Clinical Integrity Matrix v3.0</p>
         <p className="text-sm text-text-secondary font-medium leading-relaxed max-w-2xl mx-auto italic">
-          MediGuide SOS Center uses real-time encrypted data feeds and verified emergency protocols. Information provided is for high-speed triage assistance during medical crises.
+          Medizen Ai SOS Center uses real-time encrypted data feeds and verified emergency protocols. Information provided is for high-speed triage assistance during medical crises.
         </p>
       </footer>
     </div>

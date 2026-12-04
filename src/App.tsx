@@ -128,7 +128,7 @@ export default function App() {
             </div>
             <div className="text-left hidden md:block">
               <span className="font-display font-black text-2xl tracking-tighter text-text-primary block leading-none">
-                MediGuide
+                Medizen Ai
               </span>
               <span className="text-[10px] uppercase tracking-[0.25em] text-accent font-black mt-1 block">
                 {t("portal_subtitle")}

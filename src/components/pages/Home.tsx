@@ -108,7 +108,7 @@ export default function Home({ onStartTriage, onNavigateToTab }: HomeProps) {
             className="inline-flex items-center gap-3 px-6 py-2.5 bg-accent/10 border border-accent/30 text-accent rounded-2xl shadow-xl backdrop-blur-md"
           >
             <Activity className="w-5 h-5 animate-pulse" />
-            <span className="text-[11px] font-black uppercase tracking-[0.3em]">MediGuide Intelligence v3.0</span>
+            <span className="text-[11px] font-black uppercase tracking-[0.3em]">Medizen Ai Intelligence v3.0</span>
           </motion.div>
 
           <div className="space-y-6">
@@ -180,7 +180,7 @@ export default function Home({ onStartTriage, onNavigateToTab }: HomeProps) {
         <div className="rounded-[32px] border border-white/10 bg-bg-surface/70 p-5 shadow-2xl backdrop-blur-2xl flex flex-col sm:flex-row items-center gap-4">
           <div className="flex-1">
             <h3 className="text-lg font-black text-white tracking-tight">Touch a body region to begin a guided triage.</h3>
-            <p className="text-sm text-text-secondary leading-relaxed mt-2">Instant help from MediGuide with one tap, no more accidental hover states on mobile.</p>
+            <p className="text-sm text-text-secondary leading-relaxed mt-2">Instant help from Medizen Ai with one tap, no more accidental hover states on mobile.</p>
           </div>
           <button
             onClick={() => onStartTriage(activeTouchedRegion || undefined)}
@@ -224,53 +224,46 @@ export default function Home({ onStartTriage, onNavigateToTab }: HomeProps) {
             </div>
           </div>
 
-          <div className="card !p-0 min-h-[520px] relative overflow-hidden bg-[#0A0D14] border-2 border-white/5 flex items-center justify-center shadow-[0_0_100px_rgba(0,0,0,0.4)]">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.05)_0%,transparent_70%)]" />
+          <div className="card !p-0 min-h-[560px] relative overflow-hidden bg-[#0A0D14] border-2 border-white/5 flex flex-col shadow-[0_0_100px_rgba(0,0,0,0.4)]">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.05)_0%,transparent_70%)] pointer-events-none" />
 
-            <HumanBodyCanvas
-              onRegionHover={setHoveredRegion}
-              onRegionSelect={(reg) => {
-                setActiveTouchedRegion(reg);
-                setTouchFeedbackRegion(reg);
-              }}
-              selectedRegionId={activeTouchedRegion?.id || hoveredRegion?.id || null}
-            />
+            <div className="flex-1 relative z-10 flex flex-col">
+              <HumanBodyCanvas
+                onRegionHover={setHoveredRegion}
+                onRegionSelect={(reg) => {
+                  setActiveTouchedRegion(reg);
+                  setTouchFeedbackRegion(reg);
+                }}
+                selectedRegionId={activeTouchedRegion?.id || hoveredRegion?.id || null}
+              />
+            </div>
 
             <AnimatePresence>
               {touchFeedbackRegion && (
                 <motion.div
-                  initial={{ opacity: 0, y: 12, scale: 0.96 }}
+                  initial={{ opacity: 0, y: -8, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 10, scale: 0.96 }}
-                  className="absolute z-20 bottom-5 left-1/2 -translate-x-1/2 w-[92%] sm:w-auto sm:max-w-md bg-bg-elevated/92 border border-accent/35 px-4 py-3 sm:px-5 sm:py-4 rounded-2xl shadow-2xl backdrop-blur-xl"
+                  exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                  className="mx-4 mb-3 bg-bg-elevated/92 border border-accent/35 px-4 py-2.5 rounded-2xl shadow-lg backdrop-blur-xl relative z-20"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl p-2 bg-accent/10 rounded-xl border border-accent/20 shadow-inner">{touchFeedbackRegion.icon}</span>
-                    <div>
-                      <h3 className="text-sm sm:text-base font-black text-text-primary uppercase tracking-wide leading-tight">{touchFeedbackRegion.label}</h3>
-                      <p className="text-[10px] uppercase font-black text-accent tracking-[0.2em] mt-1">Region selected</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xl p-1.5 bg-accent/10 rounded-xl border border-accent/20">{touchFeedbackRegion.icon}</span>
+                      <div>
+                        <h3 className="text-sm font-black text-text-primary uppercase tracking-wide leading-tight">{touchFeedbackRegion.label}</h3>
+                        <p className="text-[10px] uppercase font-black text-accent tracking-[0.2em]">Region selected</p>
+                      </div>
                     </div>
+                    <button
+                      onClick={() => onStartTriage(touchFeedbackRegion)}
+                      className="px-3 py-1.5 rounded-xl bg-accent text-black text-[10px] font-black uppercase tracking-wider border-none cursor-pointer"
+                    >
+                      Inspect →
+                    </button>
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
-
-            <div className="absolute bottom-8 left-8 p-6 bg-black/40 backdrop-blur-md rounded-[32px] border border-white/10 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="w-2 h-2 rounded-full bg-green-ok animate-ping" />
-                <span className="font-mono text-[10px] text-white uppercase font-black tracking-widest">{t("active_sensor")}</span>
-              </div>
-              <div className="grid grid-cols-2 gap-6 pt-2">
-                <div className="space-y-1">
-                  <p className="text-[8px] uppercase font-black text-text-dim">Resolution</p>
-                  <p className="text-xs font-mono font-bold text-accent">8K HDR</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[8px] uppercase font-black text-text-dim">Latency</p>
-                  <p className="text-xs font-mono font-bold text-accent">12ms</p>
-                </div>
-              </div>
-            </div>
           </div>
 
           <div className="space-y-6">
@@ -300,7 +293,7 @@ export default function Home({ onStartTriage, onNavigateToTab }: HomeProps) {
                 </div>
               </div>
               <p className="mt-4 text-sm text-text-secondary leading-relaxed">
-                When any region looks concerning, MediGuide highlights safe follow-up actions and reminds you to consult trained professionals.
+                When any region looks concerning, Medizen Ai highlights safe follow-up actions and reminds you to consult trained professionals.
               </p>
             </div>
           </div>
@@ -410,7 +403,7 @@ export default function Home({ onStartTriage, onNavigateToTab }: HomeProps) {
               <div className="w-10 h-10 bg-accent rounded-xl flex items-center justify-center shadow-lg shadow-accent/20">
                 <Activity className="w-6 h-6 text-black" />
               </div>
-              <span className="font-display font-black text-2xl tracking-tighter text-white">MediGuide</span>
+              <span className="font-display font-black text-2xl tracking-tighter text-white">Medizen Ai</span>
             </div>
             <p className="text-text-secondary font-medium leading-relaxed">
               {t("footer_tagline")}

@@ -12,7 +12,7 @@ const ThemeContext = createContext<ThemeContextProps | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeType>(() => {
-    const saved = localStorage.getItem("mediguide_theme") as ThemeType;
+    const saved = localStorage.getItem("medizen_ai_theme") as ThemeType;
     if (saved === "light" || saved === "dark") return saved;
     return "dark"; // default = dark
   });
@@ -25,7 +25,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } else {
       body.classList.remove("light");
     }
-    localStorage.setItem("mediguide_theme", theme);
+    localStorage.setItem("medizen_ai_theme", theme);
   }, [theme]);
 
   const toggleTheme = () =>

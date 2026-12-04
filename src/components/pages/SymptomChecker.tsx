@@ -107,17 +107,17 @@ export default function SymptomChecker({ initialRegion, onNavigateToTab }: Sympt
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,211,238,0.05)_0%,transparent_70%)] pointer-events-none" />
             </div>
 
-            <div className="p-4 sm:p-8 bg-bg-elevated/40 border-t border-border relative z-10">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="p-4 sm:p-6 bg-bg-elevated/40 border-t border-border relative z-10">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                 {BODY_REGIONS.map(r => (
                   <button
                     key={r.id}
                     onClick={() => setSelectedRegion(r)}
-                    className={`px-3 sm:px-4 py-2.5 rounded-xl text-[10px] font-black uppercase transition-all border cursor-pointer ${
+                    className={`px-2.5 py-2 rounded-xl text-[10px] font-black uppercase transition-all border cursor-pointer truncate ${
                       selectedRegion.id === r.id ? "bg-accent border-accent text-black shadow-xl shadow-accent/20" : "bg-bg-void/60 border-border text-text-secondary hover:border-accent/40"
                     }`}
                   >
-                    {r.label.split(" ")[0]}
+                    {r.label}
                   </button>
                 ))}
               </div>

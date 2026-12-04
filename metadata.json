@@ -1,5 +1,5 @@
 {
-  "name": "MediGuide Clinical Portal",
+  "name": "Medizen Ai Clinical Portal",
   "description": "Virtual Holographic Clinical Patient and Triage Assistant Platform with real-time multilingual diagnostics and AI copilot.",
   "requestFramePermissions": [
     "microphone"

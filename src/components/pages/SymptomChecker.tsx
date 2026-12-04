@@ -5,6 +5,7 @@ import { ShieldCheck, AlertTriangle, Sparkles, Stethoscope, ChevronRight, AlertC
 import { useLanguage } from "../../context/LanguageContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { runSymptomAnalysis } from "../../services/symptomCheckerService";
+import { logSymptomCheckup } from "../../services/dashboardService";
 
 interface SymptomCheckerProps {
   initialRegion?: BodyRegion | null;
@@ -76,6 +77,17 @@ export default function SymptomChecker({ initialRegion, initialCustomSymptom, on
         language: activeLanguage.englishName,
       });
       setResult(data);
+      logSymptomCheckup({
+        region: selectedRegion.label,
+        symptoms: selectedSymptoms,
+        severity: severity + 1,
+        duration,
+        customNotes: customSymptom,
+        emergency: Boolean(data?.emergency),
+        conditions: Array.isArray(data?.conditions) ? data.conditions : [],
+        tips: Array.isArray(data?.dynamicTips) ? data.dynamicTips : [],
+        specialties: Array.isArray(data?.recommendedSpecialties) ? data.recommendedSpecialties : [],
+      });
     } catch {
       setErrorText("Diagnostic synthesis failed. Please try again.");
     } finally {

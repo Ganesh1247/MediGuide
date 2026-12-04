@@ -27,6 +27,7 @@ import {
   SamplePrescription,
 } from "../../services/medicineScannerService";
 import { RxCnnInferenceResult } from "../../services/handwrittenRxCnn";
+import { logMedicineScan } from "../../services/dashboardService";
 
 const MEDICINE_PRESETS = [
   { name: "Dolo 650", dosage: "650 mg", desc: "Fever & pain relief" },
@@ -112,6 +113,17 @@ export default function MedicineScanner() {
       setCnnResult(cnn);
       setResult(details);
       stopCamera();
+      logMedicineScan({
+        medicineName: details?.name || cnn?.topPrediction?.brand || "Scanned Medicine",
+        genericName: details?.generic || cnn?.topPrediction?.generic || "",
+        dosage: details?.dosage || "",
+        frequency: details?.frequency || "",
+        ocrText: extractedText || "",
+        predictedBrand: cnn?.topPrediction?.brand || "",
+        confidence: cnn?.topPrediction?.confidence || 0,
+        source: details?.source || "Image Scan / OCR",
+        notes: "",
+      });
     } catch {
       setErrorText("Unable to process medicine label. Please try a clearer image or enter the medicine name.");
     } finally {
@@ -129,6 +141,17 @@ export default function MedicineScanner() {
     try {
       const data = await identifyMedicineFromQuery(text.trim(), activeLanguage.englishName);
       setResult(data);
+      logMedicineScan({
+        medicineName: data?.name || text.trim(),
+        genericName: data?.generic || "",
+        dosage: data?.dosage || "",
+        frequency: data?.frequency || "",
+        ocrText: `Manual search: ${text.trim()}`,
+        predictedBrand: "",
+        confidence: 1,
+        source: data?.source || "Manual Lookup",
+        notes: "",
+      });
     } catch {
       setErrorText("Medicine lookup failed. Please check your connection and try again.");
     } finally {

@@ -10,6 +10,7 @@ import { createMedicineRouter } from "./src/server/medicineRouter";
 import { createVoiceRouter } from "./src/server/voiceRouter";
 import { createSymptomRouter } from "./src/server/symptomRouter";
 import { createAssistantRouter } from "./src/server/assistantRouter";
+import { createAuthDashboardRouter } from "./src/server/authDashboardRouter";
 
 const envPath = fs.existsSync(path.resolve(process.cwd(), ".env.local"))
   ? path.resolve(process.cwd(), ".env.local")
@@ -27,12 +28,13 @@ const apiRoute = (p: string) => [`/api${p}`, p];
 const DEFAULT_PORT = Number(process.env.PORT) || 8080;
 const MAX_PORT_RETRIES = 10;
 
-// Mount modular feature routers (Maps, Medicine Scanner, Voice Checker, Symptom Checker, Clinical AI Assistant)
+// Mount modular feature routers (Maps, Medicine Scanner, Voice Checker, Symptom Checker, Clinical AI Assistant, Auth & SQL Dashboard)
 app.use(createMapsRouter());
 app.use(createMedicineRouter());
 app.use(createVoiceRouter());
 app.use(createSymptomRouter());
 app.use(createAssistantRouter());
+app.use(createAuthDashboardRouter());
 
 function getFactCheckFallback(claim: string) {
   const norm = claim.toLowerCase();

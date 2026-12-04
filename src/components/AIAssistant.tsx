@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useLanguage } from "../context/LanguageContext";
+import { logAiChat } from "../services/dashboardService";
 import { MessageSquare, X, Send, Sparkles, Mic, MicOff, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -134,15 +135,22 @@ export default function AIAssistant() {
       else if (data?.provider === "groq") setConnectionLabel("Connected • Clinical AI");
       else setConnectionLabel("Connected • Clinical Support");
 
+      const assistantReply = data?.response || "I received your message. Please describe your symptoms or medication query.";
       setMessages((prev) => [
         ...prev,
         {
           id: `ai-${Date.now()}`,
           role: "assistant",
-          content: data?.response || "I received your message. Please describe your symptoms or medication query.",
+          content: assistantReply,
           timestamp: new Date(),
         },
       ]);
+      logAiChat({
+        userMessage: text,
+        assistantResponse: assistantReply,
+        provider: data?.provider || "clinical-engine",
+        notes: "",
+      });
     } catch {
       setIsConnected(false);
       setConnectionLabel("Offline — Retry");

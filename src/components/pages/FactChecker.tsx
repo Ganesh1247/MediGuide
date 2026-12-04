@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Search, ShieldCheck, ShieldAlert, HelpCircle, Loader2, Sparkles, CheckCircle, XCircle, ArrowRight, Info, AlertCircle, Clock, Users, ExternalLink, Activity, Star } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { logFactCheck } from "../../services/dashboardService";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface FactResult {
@@ -43,6 +44,13 @@ export default function FactChecker() {
       }
       const data = await resp.json();
       setResult(data);
+      logFactCheck({
+        claim: data?.claim || text,
+        verdict: data?.verdict || "Reviewed",
+        explanation: data?.explanation || "",
+        evidenceSource: data?.evidenceSource || "",
+        notes: "",
+      });
     } catch (err: any) {
       console.error(err);
       setErrorText(err.message || "Diagnostic connection failure.");

@@ -7,20 +7,25 @@ import VoiceInput from "./components/pages/VoiceInput";
 import FactChecker from "./components/pages/FactChecker";
 import Emergency from "./components/pages/Emergency";
 import NearbyHospitalsMap from "./components/pages/NearbyHospitalsMap";
+import { AuthPortal } from "./components/pages/AuthPortal";
+import { Dashboard } from "./components/pages/Dashboard";
 import AIAssistant from "./components/AIAssistant";
 import GlobalBackground from "./components/GlobalBackground";
 import { useLanguage } from "./context/LanguageContext";
 import { LANGUAGES } from "./data/translations";
 import { useTheme } from "./context/ThemeContext";
+import { useAuth } from "./context/AuthContext";
 
 import { BodyRegion } from "./types";
 import { BODY_REGIONS } from "./components/3d/HumanBodyCanvas";
 import {
   Pill, Activity, ShieldAlert, Speech, HelpCircle,
-  Siren, Globe, Sun, Moon, MapPin, ChevronDown
+  Siren, Globe, Sun, Moon, MapPin, ChevronDown,
+  LayoutDashboard, LogOut, User as UserIcon
 } from "lucide-react";
 
 export default function App() {
+  const { user, authLoading, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<string>("home");
   const { language, setLanguage, t, activeLanguage } = useLanguage();
   const { theme, toggleTheme } = useTheme();
@@ -75,6 +80,8 @@ export default function App() {
     switch (activeTab) {
       case "home":
         return <Home onStartTriage={handleStartTriage} onNavigateToTab={handleNavigateToTab} />;
+      case "dashboard":
+        return <Dashboard onNavigateToTab={handleNavigateToTab} />;
       case "symptom":
         return (
           <SymptomChecker
@@ -99,11 +106,12 @@ export default function App() {
   };
 
   const navItems = [
-    { id: "home",      label: t("home"),           icon: Activity },
+    { id: "home",      label: t("home"),             icon: Activity },
+    { id: "dashboard", label: "Dashboard",           icon: LayoutDashboard },
     { id: "symptom",   label: t("nav_triage_check"), icon: ShieldAlert },
     { id: "hospitals", label: t("nav_hospitals_map"), icon: MapPin },
-    { id: "medicine",  label: t("nav_rx_scanner"), icon: Pill },
-    { id: "voice",     label: t("nav_vocal_synth"), icon: Speech },
+    { id: "medicine",  label: t("nav_rx_scanner"),   icon: Pill },
+    { id: "voice",     label: t("nav_vocal_synth"),  icon: Speech },
     { id: "fact",      label: t("nav_fact_audit"),   icon: HelpCircle },
   ];
 
@@ -141,35 +149,56 @@ export default function App() {
           </button>
 
           {/* Navigation Section */}
-          <div className="flex items-center gap-2 bg-white/5 p-1.5 rounded-[22px] hidden lg:flex border border-white/5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleNavigateToTab(item.id)}
-                  className={`relative flex items-center gap-2.5 px-5 py-3 rounded-[18px] font-bold text-sm transition-all border-none cursor-pointer group ${
-                    active
-                    ? "bg-accent text-black shadow-xl shadow-accent/10"
-                    : "text-text-secondary hover:text-white hover:bg-white/5"
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${active ? 'scale-110' : 'group-hover:scale-110'} transition-transform duration-300`} />
-                  <span>{item.label}</span>
-                  {active && (
-                    <motion.div
-                      layoutId="nav-glow"
-                      className="absolute inset-0 bg-accent rounded-[18px] -z-10 blur-sm opacity-20"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          {user && (
+            <div className="flex items-center gap-1.5 bg-white/5 p-1.5 rounded-[22px] hidden lg:flex border border-white/5">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleNavigateToTab(item.id)}
+                    className={`relative flex items-center gap-2 px-3.5 xl:px-4 py-2.5 rounded-[16px] font-bold text-xs xl:text-sm transition-all border-none cursor-pointer group ${
+                      active
+                      ? "bg-accent text-black shadow-xl shadow-accent/10"
+                      : "text-text-secondary hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 ${active ? 'scale-110' : 'group-hover:scale-110'} transition-transform duration-300`} />
+                    <span>{item.label}</span>
+                    {active && (
+                      <motion.div
+                        layoutId="nav-glow"
+                        className="absolute inset-0 bg-accent rounded-[16px] -z-10 blur-sm opacity-20"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Utility Section */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            {user && (
+              <div className="hidden md:flex items-center gap-1.5 bg-white/5 px-2.5 py-1.5 rounded-2xl border border-white/10">
+                <button
+                  onClick={() => handleNavigateToTab("dashboard")}
+                  className="flex items-center gap-1.5 text-xs font-bold text-accent bg-transparent border-none cursor-pointer hover:opacity-80"
+                  title="Open Personal Health Dashboard"
+                >
+                  <UserIcon className="w-3.5 h-3.5" />
+                  <span>@{user.userId}</span>
+                </button>
+                <button
+                  onClick={logout}
+                  className="p-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border-none cursor-pointer transition-colors"
+                  title="Sign Out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             <button
               onClick={toggleTheme}
               className="w-11 h-11 rounded-2xl flex items-center justify-center bg-white/5 hover:bg-white/10 text-text-secondary border-none cursor-pointer transition-all hover:scale-105 active:scale-95"
@@ -213,23 +242,34 @@ export default function App() {
       </header>
 
       {/* ── Main Content ─────────────────────────────────────────────────── */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-6 pt-36 pb-32">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          >
-            {renderActivePage()}
-          </motion.div>
-        </AnimatePresence>
+      <main className="flex-1 w-full max-w-7xl mx-auto px-6 pt-32 pb-32">
+        {authLoading ? (
+          <div className="min-h-[60vh] flex items-center justify-center">
+            <div className="px-6 py-4 rounded-2xl bg-white/5 border border-white/10 text-sm font-bold text-accent animate-pulse">
+              Connecting to Medizen Ai SQL Health Vault...
+            </div>
+          </div>
+        ) : !user && activeTab !== "emergency" ? (
+          <AuthPortal onAuthSuccess={() => handleNavigateToTab("dashboard")} />
+        ) : (
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 30 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {renderActivePage()}
+            </motion.div>
+          </AnimatePresence>
+        )}
       </main>
 
-      <AIAssistant />
+      {user && <AIAssistant />}
 
       {/* ── Modern Bottom Nav (Mobile) ─────────────────────────── */}
+      {user && (
       <nav className="lg:hidden fixed bottom-6 left-6 right-6 z-50">
         <div className="nav-blur rounded-[32px] p-2.5 flex items-center justify-around shadow-2xl border border-white/10 max-w-lg mx-auto">
           {navItems.map((item) => {
@@ -252,6 +292,7 @@ export default function App() {
           })}
         </div>
       </nav>
+      )}
     </div>
   );
 }

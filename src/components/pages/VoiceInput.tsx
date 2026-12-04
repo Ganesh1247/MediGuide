@@ -9,6 +9,7 @@ import {
   isSpeechRecognitionAvailable,
   matchSuggestedRegion,
 } from "../../services/voiceCheckerService";
+import { logVoiceTranscript } from "../../services/dashboardService";
 
 interface VoiceInputProps {
   onTriageRegionSelect: (region: BodyRegion, customSymptom: string) => void;
@@ -48,6 +49,14 @@ export default function VoiceInput({ onTriageRegionSelect }: VoiceInputProps) {
     try {
       const data = await analyzeVoiceTranscript(clean, activeLanguage.englishName);
       setMappingResult(data);
+      logVoiceTranscript({
+        transcript: clean,
+        language: selectedLang || activeLanguage.englishName,
+        mappedTerm: data?.mappedTerm || "",
+        detectedSymptoms: Array.isArray(data?.detectedSymptoms) ? data.detectedSymptoms : [],
+        suggestedRegion: data?.suggestedRegion || "",
+        notes: "",
+      });
     } catch {
       setErrorText("Failed to analyze voice symptom description. Please try again.");
     } finally {

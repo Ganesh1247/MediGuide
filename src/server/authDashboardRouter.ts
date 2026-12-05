@@ -1,6 +1,13 @@
 import crypto from "crypto";
 import express, { Request, Response, NextFunction } from "express";
-import { getDatabase, queryAll, queryOne, runSql } from "./database";
+import {
+  getDatabase,
+  queryAll,
+  queryOne,
+  runSql,
+  syncUserToCloud,
+  ensureUserLoadedFromCloud,
+} from "./database";
 
 const AUTH_SECRET = process.env.AUTH_SECRET || "medizen-ai-clinical-sql-secret-2026";
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -106,6 +113,7 @@ export function createAuthDashboardRouter() {
       }
 
       const db = await getDatabase();
+      await ensureUserLoadedFromCloud(db, cleanId, true);
       const existing = queryOne(db, "SELECT id FROM users WHERE user_id = ?", [cleanId]);
       if (existing) {
         return res.status(409).json({ error: `User ID "${cleanId}" is already registered. Please sign in.` });
@@ -133,6 +141,7 @@ export function createAuthDashboardRouter() {
         ]
       );
 
+      await syncUserToCloud(db, cleanId);
       const userRow = queryOne(db, "SELECT * FROM users WHERE user_id = ?", [cleanId]);
       const token = signToken(cleanId);
       return res.status(201).json({
@@ -157,9 +166,13 @@ export function createAuthDashboardRouter() {
       }
 
       const db = await getDatabase();
+      await ensureUserLoadedFromCloud(db, cleanId, true);
       const userRow = queryOne(db, "SELECT * FROM users WHERE user_id = ?", [cleanId]);
-      if (!userRow || !verifyPassword(cleanPass, String(userRow.password_hash), String(userRow.password_salt))) {
-        return res.status(401).json({ error: "Invalid User ID or password." });
+      if (!userRow) {
+        return res.status(401).json({ error: `No account found for User ID "${cleanId}". Please sign up first.` });
+      }
+      if (!verifyPassword(cleanPass, String(userRow.password_hash), String(userRow.password_salt))) {
+        return res.status(401).json({ error: "Incorrect password for this User ID. Please try again." });
       }
 
       const token = signToken(cleanId);
@@ -174,6 +187,7 @@ export function createAuthDashboardRouter() {
   router.get(["/api/auth/me", "/auth/me"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const userRow = queryOne(db, "SELECT * FROM users WHERE user_id = ?", [userId]);
     if (!userRow) {
       return res.status(404).json({ error: "User record not found in SQL store." });
@@ -185,6 +199,7 @@ export function createAuthDashboardRouter() {
   router.get(["/api/dashboard/summary", "/dashboard/summary"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const userRow = queryOne(db, "SELECT * FROM users WHERE user_id = ?", [userId]);
     if (!userRow) {
       return res.status(404).json({ error: "User profile not found." });
@@ -283,6 +298,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { user, checkups = [], medicines = [], voices = [], factChecks = [], chats = [] } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId, true);
     const existing = queryOne(db, "SELECT id FROM users WHERE user_id = ?", [userId]);
     if (existing) {
       return res.json({ restored: false });
@@ -398,6 +414,7 @@ export function createAuthDashboardRouter() {
         ]
       );
     }
+    await syncUserToCloud(db, userId);
     return res.json({ restored: true });
   });
 
@@ -406,6 +423,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { fullName, age, gender, bloodGroup, illnesses, allergies, emergencyContact } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const now = new Date().toISOString();
 
     runSql(
@@ -423,6 +441,7 @@ export function createAuthDashboardRouter() {
         userId,
       ]
     );
+    await syncUserToCloud(db, userId);
     const updated = queryOne(db, "SELECT * FROM users WHERE user_id = ?", [userId]);
     return res.json({ user: updated ? formatUserRow(updated) : null });
   });
@@ -432,6 +451,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { region, symptoms, severity, duration, customNotes, emergency, conditions, tips, specialties } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const now = new Date().toISOString();
     const id = runSql(
       db,
@@ -451,6 +471,7 @@ export function createAuthDashboardRouter() {
         now,
       ]
     );
+    await syncUserToCloud(db, userId);
     return res.status(201).json({ id, createdAt: now });
   });
 
@@ -459,18 +480,22 @@ export function createAuthDashboardRouter() {
     const id = Number(req.params.id);
     const { region, severity, duration, customNotes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(
       db,
       `UPDATE symptom_checkups SET region = ?, severity = ?, duration = ?, custom_notes = ? WHERE id = ? AND user_id = ?`,
       [String(region || "General"), Number(severity || 0), String(duration || ""), String(customNotes || ""), id, userId]
     );
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
   router.delete(["/api/dashboard/checkups/:id", "/dashboard/checkups/:id"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, "DELETE FROM symptom_checkups WHERE id = ? AND user_id = ?", [Number(req.params.id), userId]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
@@ -479,6 +504,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { medicineName, genericName, dosage, frequency, ocrText, predictedBrand, confidence, source, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const now = new Date().toISOString();
     const id = runSql(
       db,
@@ -498,6 +524,7 @@ export function createAuthDashboardRouter() {
         now,
       ]
     );
+    await syncUserToCloud(db, userId);
     return res.status(201).json({ id, createdAt: now });
   });
 
@@ -506,6 +533,7 @@ export function createAuthDashboardRouter() {
     const id = Number(req.params.id);
     const { medicineName, genericName, dosage, frequency, ocrText, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(
       db,
       `UPDATE medicine_scans SET medicine_name = ?, generic_name = ?, dosage = ?, frequency = ?, ocr_text = ?, notes = ? WHERE id = ? AND user_id = ?`,
@@ -520,13 +548,16 @@ export function createAuthDashboardRouter() {
         userId,
       ]
     );
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
   router.delete(["/api/dashboard/medicines/:id", "/dashboard/medicines/:id"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, "DELETE FROM medicine_scans WHERE id = ? AND user_id = ?", [Number(req.params.id), userId]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
@@ -535,6 +566,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { transcript, language, mappedTerm, detectedSymptoms, suggestedRegion, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const now = new Date().toISOString();
     const id = runSql(
       db,
@@ -551,6 +583,7 @@ export function createAuthDashboardRouter() {
         now,
       ]
     );
+    await syncUserToCloud(db, userId);
     return res.status(201).json({ id, createdAt: now });
   });
 
@@ -559,18 +592,22 @@ export function createAuthDashboardRouter() {
     const id = Number(req.params.id);
     const { transcript, suggestedRegion, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(
       db,
       `UPDATE voice_transcripts SET transcript = ?, suggested_region = ?, notes = ? WHERE id = ? AND user_id = ?`,
       [String(transcript || ""), String(suggestedRegion || ""), String(notes || ""), id, userId]
     );
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
   router.delete(["/api/dashboard/voices/:id", "/dashboard/voices/:id"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, "DELETE FROM voice_transcripts WHERE id = ? AND user_id = ?", [Number(req.params.id), userId]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
@@ -579,6 +616,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { claim, verdict, explanation, evidenceSource, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const now = new Date().toISOString();
     const id = runSql(
       db,
@@ -586,6 +624,7 @@ export function createAuthDashboardRouter() {
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [userId, String(claim || ""), String(verdict || ""), String(explanation || ""), String(evidenceSource || ""), String(notes || ""), now]
     );
+    await syncUserToCloud(db, userId);
     return res.status(201).json({ id, createdAt: now });
   });
 
@@ -594,19 +633,23 @@ export function createAuthDashboardRouter() {
     const id = Number(req.params.id);
     const { claim, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, `UPDATE fact_checks SET claim = ?, notes = ? WHERE id = ? AND user_id = ?`, [
       String(claim || ""),
       String(notes || ""),
       id,
       userId,
     ]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
   router.delete(["/api/dashboard/facts/:id", "/dashboard/facts/:id"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, "DELETE FROM fact_checks WHERE id = ? AND user_id = ?", [Number(req.params.id), userId]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
@@ -615,6 +658,7 @@ export function createAuthDashboardRouter() {
     const userId = (req as any).authUserId as string;
     const { userMessage, assistantResponse, provider, notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     const now = new Date().toISOString();
     const id = runSql(
       db,
@@ -622,6 +666,7 @@ export function createAuthDashboardRouter() {
        VALUES (?, ?, ?, ?, ?, ?)`,
       [userId, String(userMessage || ""), String(assistantResponse || ""), String(provider || "clinical-engine"), String(notes || ""), now]
     );
+    await syncUserToCloud(db, userId);
     return res.status(201).json({ id, createdAt: now });
   });
 
@@ -630,14 +675,18 @@ export function createAuthDashboardRouter() {
     const id = Number(req.params.id);
     const { notes } = req.body || {};
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, `UPDATE ai_chat_history SET notes = ? WHERE id = ? AND user_id = ?`, [String(notes || ""), id, userId]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 
   router.delete(["/api/dashboard/chats/:id", "/dashboard/chats/:id"], requireAuth, async (req, res) => {
     const userId = (req as any).authUserId as string;
     const db = await getDatabase();
+    await ensureUserLoadedFromCloud(db, userId);
     runSql(db, "DELETE FROM ai_chat_history WHERE id = ? AND user_id = ?", [Number(req.params.id), userId]);
+    await syncUserToCloud(db, userId);
     return res.json({ ok: true });
   });
 

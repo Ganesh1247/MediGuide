@@ -1,6 +1,8 @@
 import fs from "fs";
 import path from "path";
 import initSqlJs, { SqlJsDatabase } from "sql.js";
+import { put, get } from "@vercel/blob";
+import { ensureEnvLoaded } from "./aiClients";
 
 let dbInstance: SqlJsDatabase | null = null;
 let initPromise: Promise<SqlJsDatabase> | null = null;
@@ -169,4 +171,214 @@ export function runSql(db: SqlJsDatabase, sql: string, params: any[] = []): numb
   const idRow = queryOne(db, "SELECT last_insert_rowid() AS id");
   persistDatabase();
   return Number(idRow?.id || 0);
+}
+
+function hasBlobStorage(): boolean {
+  ensureEnvLoaded();
+  return Boolean((process.env.BLOB_READ_WRITE_TOKEN || "").trim());
+}
+
+function getUserBlobPathname(rawUserId: string): string {
+  const cleanId = rawUserId.trim().toLowerCase();
+  const encoded = Buffer.from(cleanId, "utf8").toString("hex");
+  return `medizen-users/${encoded}.json`;
+}
+
+/**
+ * Persists a user's complete SQLite row + all 5 activity tables to private Vercel Blob storage
+ * so logins, edits, and checkups work seamlessly across sign-outs, cold starts, and different devices.
+ */
+export async function syncUserToCloud(db: SqlJsDatabase, rawUserId: string): Promise<void> {
+  if (!hasBlobStorage()) return;
+  const cleanId = rawUserId.trim().toLowerCase();
+  if (!cleanId) return;
+
+  try {
+    const userRow = queryOne(db, "SELECT * FROM users WHERE user_id = ?", [cleanId]);
+    if (!userRow) return;
+
+    const payload = {
+      version: 1,
+      syncedAt: new Date().toISOString(),
+      user: userRow,
+      checkups: queryAll(db, "SELECT * FROM symptom_checkups WHERE user_id = ?", [cleanId]),
+      medicines: queryAll(db, "SELECT * FROM medicine_scans WHERE user_id = ?", [cleanId]),
+      voices: queryAll(db, "SELECT * FROM voice_transcripts WHERE user_id = ?", [cleanId]),
+      factChecks: queryAll(db, "SELECT * FROM fact_checks WHERE user_id = ?", [cleanId]),
+      chats: queryAll(db, "SELECT * FROM ai_chat_history WHERE user_id = ?", [cleanId]),
+    };
+
+    await put(getUserBlobPathname(cleanId), JSON.stringify(payload), {
+      access: "private",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "application/json",
+    });
+  } catch (err: any) {
+    console.warn("Cloud blob user sync warning:", err?.message || err);
+  }
+}
+
+/**
+ * Hydrates a user's SQLite rows from Vercel Blob into the active SQLite database instance
+ * whenever the user logs in from another mobile device or a fresh serverless container starts.
+ */
+export async function ensureUserLoadedFromCloud(
+  db: SqlJsDatabase,
+  rawUserId: string,
+  forceRefresh = false
+): Promise<boolean> {
+  const cleanId = rawUserId.trim().toLowerCase();
+  if (!cleanId) return false;
+
+  const existingLocal = queryOne(db, "SELECT id FROM users WHERE user_id = ?", [cleanId]);
+  if (existingLocal && !forceRefresh) {
+    return true;
+  }
+
+  if (!hasBlobStorage()) {
+    return Boolean(existingLocal);
+  }
+
+  try {
+    const blobRes = await get(getUserBlobPathname(cleanId), {
+      access: "private",
+      useCache: false,
+    });
+    if (!blobRes || blobRes.statusCode !== 200 || !blobRes.stream) {
+      return Boolean(existingLocal);
+    }
+
+    const rawText = await new Response(blobRes.stream).text();
+    const bundle = JSON.parse(rawText);
+    const u = bundle?.user;
+    if (!u || String(u.user_id || "").toLowerCase() !== cleanId) {
+      return Boolean(existingLocal);
+    }
+
+    // Replace local rows atomically with authoritative cloud snapshot (preserving IDs & scrypt hashes)
+    db.run("DELETE FROM symptom_checkups WHERE user_id = ?", [cleanId]);
+    db.run("DELETE FROM medicine_scans WHERE user_id = ?", [cleanId]);
+    db.run("DELETE FROM voice_transcripts WHERE user_id = ?", [cleanId]);
+    db.run("DELETE FROM fact_checks WHERE user_id = ?", [cleanId]);
+    db.run("DELETE FROM ai_chat_history WHERE user_id = ?", [cleanId]);
+    db.run("DELETE FROM users WHERE user_id = ?", [cleanId]);
+
+    db.run(
+      `INSERT INTO users (user_id, password_hash, password_salt, full_name, age, gender, blood_group, illnesses, allergies, emergency_contact, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cleanId,
+        String(u.password_hash || ""),
+        String(u.password_salt || ""),
+        String(u.full_name || ""),
+        Number(u.age || 0),
+        String(u.gender || ""),
+        String(u.blood_group || ""),
+        String(u.illnesses || ""),
+        String(u.allergies || ""),
+        String(u.emergency_contact || ""),
+        String(u.created_at || new Date().toISOString()),
+        String(u.updated_at || new Date().toISOString()),
+      ]
+    );
+
+    for (const c of bundle.checkups || []) {
+      db.run(
+        `INSERT OR REPLACE INTO symptom_checkups (id, user_id, region, symptoms_json, severity, duration, custom_notes, emergency, conditions_json, tips_json, specialties_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Number(c.id),
+          cleanId,
+          String(c.region || "General"),
+          String(c.symptoms_json || "[]"),
+          Number(c.severity || 1),
+          String(c.duration || ""),
+          String(c.custom_notes || ""),
+          Number(c.emergency || 0),
+          String(c.conditions_json || "[]"),
+          String(c.tips_json || "[]"),
+          String(c.specialties_json || "[]"),
+          String(c.created_at || new Date().toISOString()),
+        ]
+      );
+    }
+    for (const m of bundle.medicines || []) {
+      db.run(
+        `INSERT OR REPLACE INTO medicine_scans (id, user_id, medicine_name, generic_name, dosage, frequency, ocr_text, predicted_brand, confidence, source, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Number(m.id),
+          cleanId,
+          String(m.medicine_name || ""),
+          String(m.generic_name || ""),
+          String(m.dosage || ""),
+          String(m.frequency || ""),
+          String(m.ocr_text || ""),
+          String(m.predicted_brand || ""),
+          Number(m.confidence || 0),
+          String(m.source || ""),
+          String(m.notes || ""),
+          String(m.created_at || new Date().toISOString()),
+        ]
+      );
+    }
+    for (const v of bundle.voices || []) {
+      db.run(
+        `INSERT OR REPLACE INTO voice_transcripts (id, user_id, transcript, language, mapped_term, detected_symptoms_json, suggested_region, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Number(v.id),
+          cleanId,
+          String(v.transcript || ""),
+          String(v.language || "English"),
+          String(v.mapped_term || ""),
+          String(v.detected_symptoms_json || "[]"),
+          String(v.suggested_region || ""),
+          String(v.notes || ""),
+          String(v.created_at || new Date().toISOString()),
+        ]
+      );
+    }
+    for (const f of bundle.factChecks || []) {
+      db.run(
+        `INSERT OR REPLACE INTO fact_checks (id, user_id, claim, verdict, explanation, evidence_source, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Number(f.id),
+          cleanId,
+          String(f.claim || ""),
+          String(f.verdict || ""),
+          String(f.explanation || ""),
+          String(f.evidence_source || ""),
+          String(f.notes || ""),
+          String(f.created_at || new Date().toISOString()),
+        ]
+      );
+    }
+    for (const ch of bundle.chats || []) {
+      db.run(
+        `INSERT OR REPLACE INTO ai_chat_history (id, user_id, user_message, assistant_response, provider, notes, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          Number(ch.id),
+          cleanId,
+          String(ch.user_message || ""),
+          String(ch.assistant_response || ""),
+          String(ch.provider || "clinical-engine"),
+          String(ch.notes || ""),
+          String(ch.created_at || new Date().toISOString()),
+        ]
+      );
+    }
+
+    persistDatabase();
+    return true;
+  } catch (err: any) {
+    // 404/BlobNotFoundError simply means user hasn't registered yet in cloud store
+    if (!String(err?.message || "").toLowerCase().includes("not found")) {
+      console.warn("Cloud blob hydration note:", err?.message || err);
+    }
+    return Boolean(existingLocal);
+  }
 }

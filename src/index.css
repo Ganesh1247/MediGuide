@@ -70,11 +70,24 @@ body.light {
 }
 
 @theme {
-  --font-sans:     "Inter", sans-serif;
-  --font-display:  "Plus Jakarta Sans", sans-serif;
-  --font-mono:     "JetBrains Mono", monospace;
-  --color-accent:  var(--accent);
-  --color-red-alert: var(--red-alert);
+  --font-sans:            "Inter", sans-serif;
+  --font-display:         "Plus Jakarta Sans", sans-serif;
+  --font-mono:            "JetBrains Mono", monospace;
+  --color-accent:         var(--accent);
+  --color-accent-hover:   var(--accent-hover);
+  --color-blue:           var(--blue);
+  --color-green-ok:       var(--green-ok);
+  --color-red-alert:      var(--red-alert);
+  --color-amber-warn:     var(--amber-warn);
+  --color-bg-void:        var(--bg-void);
+  --color-bg-surface:     var(--bg-surface);
+  --color-bg-elevated:    var(--bg-elevated);
+  --color-bg-card:        var(--bg-card);
+  --color-text-primary:   var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-dim:       var(--text-dim);
+  --color-border:         var(--border);
+  --color-border-strong:  var(--border-strong);
 }
 
 body {
@@ -456,6 +469,10 @@ main section {
   background: var(--accent-hover);
   transform: scale(1.03);
   box-shadow: var(--shadow-accent);
+}
+
+body.light .btn-primary {
+  color: #ffffff !important;
 }
 
 .btn-secondary {

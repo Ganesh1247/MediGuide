@@ -153,8 +153,8 @@ export default function SymptomChecker({ initialRegion, initialCustomSymptom, on
                     }}
                     className={`px-2.5 py-2 rounded-xl text-[10px] font-black uppercase transition-all border cursor-pointer truncate ${
                       selectedRegion.id === r.id
-                        ? "bg-accent border-accent text-black shadow-xl shadow-accent/20"
-                        : "bg-bg-void/60 border-border text-text-secondary hover:border-accent/40"
+                        ? "bg-sky-600 dark:bg-cyan-400 border-sky-600 dark:border-cyan-400 text-white dark:text-slate-950 shadow-lg"
+                        : "bg-slate-100 dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-sky-500 dark:hover:border-cyan-400/50"
                     }`}
                   >
                     {r.label}
@@ -255,7 +255,7 @@ export default function SymptomChecker({ initialRegion, initialCustomSymptom, on
                       {result.recommendedSpecialties.map((spec) => (
                         <span
                           key={spec}
-                          className="px-3 py-1.5 rounded-xl bg-bg-void border border-white/10 text-xs font-bold text-white"
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-white"
                         >
                           {spec}
                         </span>
@@ -276,8 +276,8 @@ export default function SymptomChecker({ initialRegion, initialCustomSymptom, on
                           onClick={() => toggleSymptom(s)}
                           className={`p-4 sm:p-5 rounded-[18px] sm:rounded-[22px] border text-left flex items-center justify-between group transition-all cursor-pointer ${
                             selectedSymptoms.includes(s)
-                              ? "bg-accent border-accent text-black font-black"
-                              : "bg-bg-void/50 border-border text-text-secondary hover:border-accent/30 hover:bg-bg-void/70"
+                              ? "bg-sky-600 dark:bg-cyan-400 border-sky-700 dark:border-cyan-400 text-white dark:text-slate-950 font-black shadow-md"
+                              : "bg-slate-100 dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-sky-500 dark:hover:border-cyan-400/50"
                           }`}
                         >
                           <span className="text-sm">{s}</span>
@@ -296,20 +296,30 @@ export default function SymptomChecker({ initialRegion, initialCustomSymptom, on
                       <span className="w-8 h-[2px] bg-accent" /> 2. Intensity Calibration
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                      {severityLevels.map((l, i) => (
-                        <button
-                          key={l.label}
-                          onClick={() => setSeverity(i)}
-                          className={`flex flex-col items-center gap-2 p-3 sm:p-4 rounded-2xl border transition-all cursor-pointer ${
-                            severity === i
-                              ? "bg-amber-warn border-amber-warn text-black font-black"
-                              : "bg-bg-void/50 border-border text-text-secondary hover:border-amber-warn/40"
-                          }`}
-                        >
-                          <span className="text-3xl">{l.icon}</span>
-                          <span className="text-[10px] uppercase font-black">{l.label}</span>
-                        </button>
-                      ))}
+                      {severityLevels.map((l, i) => {
+                        const activeStyles = [
+                          "bg-emerald-600 border-emerald-700 text-white shadow-lg shadow-emerald-600/25 scale-[1.03]",
+                          "bg-sky-600 border-sky-700 text-white shadow-lg shadow-sky-600/25 scale-[1.03]",
+                          "bg-amber-500 border-amber-600 text-slate-950 shadow-lg shadow-amber-500/30 scale-[1.03]",
+                          "bg-orange-600 border-orange-700 text-white shadow-lg shadow-orange-600/25 scale-[1.03]",
+                          "bg-rose-600 border-rose-700 text-white shadow-lg shadow-rose-600/25 scale-[1.03]",
+                        ];
+                        return (
+                          <button
+                            key={l.label}
+                            type="button"
+                            onClick={() => setSeverity(i)}
+                            className={`flex flex-col items-center gap-2 p-3 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                              severity === i
+                                ? `${activeStyles[i] || activeStyles[2]} font-black`
+                                : "bg-slate-100 dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-amber-500/60"
+                            }`}
+                          >
+                            <span className="text-3xl">{l.icon}</span>
+                            <span className="text-[10px] uppercase font-black tracking-wide">{l.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -321,11 +331,12 @@ export default function SymptomChecker({ initialRegion, initialCustomSymptom, on
                       {durationChips.map((chip) => (
                         <button
                           key={chip}
+                          type="button"
                           onClick={() => setDuration(chip)}
-                          className={`w-full px-4 py-2 rounded-xl text-xs font-black uppercase transition-all border cursor-pointer ${
+                          className={`w-full px-4 py-2.5 rounded-xl text-xs font-black uppercase transition-all border-2 cursor-pointer ${
                             duration === chip
-                              ? "bg-blue border-blue text-white shadow-lg shadow-blue/20"
-                              : "bg-bg-void/60 border-border text-text-secondary hover:border-blue/40"
+                              ? "bg-sky-600 dark:bg-sky-500 border-sky-700 dark:border-sky-400 text-white shadow-lg shadow-sky-600/25"
+                              : "bg-slate-100 dark:bg-slate-900/70 border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-sky-500"
                           }`}
                         >
                           {chip}
